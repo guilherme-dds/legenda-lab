@@ -3,5 +3,5 @@ dist
 *.tsbuildinfo
 *.local
 .vscode
-.claude/settings.local.json
+.claude/
 samples/

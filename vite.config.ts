@@ -10,6 +10,8 @@ const isolationHeaders = {
 export default defineConfig({
   plugins: [react()],
   worker: { format: 'es' },
+  // Only workers import these, so Vite would find them late and reload the page mid-task.
+  optimizeDeps: { include: ['mediabunny', '@huggingface/transformers'] },
   server: { headers: isolationHeaders },
   preview: { headers: isolationHeaders },
   test: { include: ['src/**/*.test.ts'] },
