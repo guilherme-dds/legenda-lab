@@ -1,17 +1,33 @@
 import { describe, expect, it } from 'vitest';
-import { findCaptionAt, groupWords } from './captions';
+import { captionText, findCaptionAt, groupWords } from './captions';
 import type { Word } from './types';
 
 const word = (text: string, start: number, end: number): Word => ({ id: text, text, start, end });
-const texts = (words: Word[]) => groupWords(words).map((c) => c.words.map((w) => w.text).join(' '));
+/** One word every half second, without pauses. */
+const speech = (text: string) => text.split(' ').map((t, i) => word(t, i / 2, i / 2 + 0.5));
+const texts = (words: Word[]) => groupWords(words).map(captionText);
 
 describe('groupWords', () => {
   it('returns nothing for no words', () => {
     expect(groupWords([])).toEqual([]);
   });
 
-  it('limits the number of words', () => {
-    expect(texts(['a', 'b', 'c', 'd', 'e'].map((t, i) => word(t, i, i + 1)))).toEqual(['a b c d', 'e']);
+  it('keeps a short phrase together', () => {
+    expect(texts(speech('todo mundo quer sentar no trono'))).toEqual([
+      'todo mundo quer sentar no trono',
+    ]);
+  });
+
+  it('splits long phrases into balanced captions', () => {
+    const result = texts(speech('esta frase comprida passa do limite de duas linhas curtas'));
+    expect(result).toEqual(['esta frase comprida passa do', 'limite de duas linhas curtas']);
+  });
+
+  it('prefers to break after a comma', () => {
+    expect(texts(speech('quando ele voltou, a cidade inteira mudou'))).toEqual([
+      'quando ele voltou,',
+      'a cidade inteira mudou',
+    ]);
   });
 
   it('breaks on pauses and sentence ends', () => {
@@ -22,13 +38,19 @@ describe('groupWords', () => {
     ]);
   });
 
-  it('spans from the first to the last word', () => {
-    expect(groupWords([word('a', 1, 2), word('b', 2, 3)])[0]).toMatchObject({ start: 1, end: 3 });
+  it('keeps a very long word on its own', () => {
+    const long = 'a'.repeat(50);
+    expect(texts([word(long, 0, 1)])).toEqual([long]);
+  });
+
+  it('holds the caption after the last word without reaching the next one', () => {
+    const captions = groupWords([word('a', 0, 1), word('b', 1.6, 2), word('c', 5, 6)], 6.4);
+    expect(captions.map((caption) => caption.end)).toEqual([1.6, 3, 6.4]);
   });
 });
 
 describe('findCaptionAt', () => {
-  const captions = groupWords([word('a.', 0, 1), word('b', 1, 2)]);
+  const captions = groupWords([word('a.', 0, 1), word('b', 1, 2)], 2);
 
   it('switches exactly at the boundary', () => {
     expect(findCaptionAt(captions, 0.99)?.words[0]?.text).toBe('a.');
