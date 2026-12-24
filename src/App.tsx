@@ -1,5 +1,5 @@
-import { FeasibilityPage } from './features/feasibility/FeasibilityPage';
+import { EditorPage } from './features/editor/EditorPage';
 
 export function App() {
-  return <FeasibilityPage />;
+  return <EditorPage />;
 }

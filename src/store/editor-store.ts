@@ -1,0 +1,175 @@
+import { create } from 'zustand';
+import { findCaptionAt, groupWords } from '../core/captions';
+import {
+  mergeWithNext,
+  removeCaption,
+  setCaptionText,
+  setCaptionTimes,
+  splitCaption,
+} from '../core/edit-captions';
+import { formatSrt, parseSrt } from '../core/srt';
+import type { Caption } from '../core/types';
+import { describeError, isAbort } from '../lib/error-messages';
+import { downloadText, readTextFile } from '../lib/text-files';
+import { extractAudio } from '../media/extract-audio';
+import { inspectVideo, type VideoInfo } from '../media/inspect-video';
+import { WhisperTranscriber } from '../transcription/whisper-transcriber';
+
+export type Language = 'pt' | 'en';
+type LoadedVideo = VideoInfo & { file: File; url: string };
+type Message = { kind: 'error' | 'info'; text: string };
+/** `progress` goes from 0 to 1 and is null while it cannot be measured. */
+type Task = { label: string; progress: number | null };
+
+type EditorState = {
+  video: LoadedVideo | null;
+  captions: Caption[];
+  language: Language;
+  task: Task | null;
+  message: Message | null;
+  /** Caption and word at the playhead. Kept as ids so rows only render when they change. */
+  activeCaptionId: string | null;
+  activeWordId: string | null;
+
+  openVideo: (file: File) => Promise<void>;
+  transcribe: () => Promise<void>;
+  cancelTask: () => void;
+  importSrt: (file: File) => Promise<void>;
+  exportSrt: () => void;
+
+  setLanguage: (language: Language) => void;
+  setMessage: (message: Message | null) => void;
+  setPlayhead: (time: number) => void;
+
+  setText: (id: string, text: string) => void;
+  setTimes: (id: string, times: { start?: number; end?: number }) => void;
+  split: (id: string, wordIndex: number) => void;
+  merge: (id: string) => void;
+  remove: (id: string) => void;
+};
+
+export const useEditorStore = create<EditorState>()((set, get) => {
+  let controller: AbortController | null = null;
+
+  /** Runs one cancellable task at a time and turns failures into messages. */
+  async function runTask(label: string, work: (signal: AbortSignal) => Promise<void>) {
+    if (get().task) return;
+    const current = new AbortController();
+    controller = current;
+    set({ task: { label, progress: null }, message: null });
+    try {
+      await work(current.signal);
+    } catch (error) {
+      if (isAbort(error)) {
+        set({ message: { kind: 'info', text: 'Transcrição cancelada.' } });
+      } else {
+        console.error(error);
+        set({ message: { kind: 'error', text: describeError(error) } });
+      }
+    } finally {
+      controller = null;
+      set({ task: null });
+    }
+  }
+
+  const edit = (change: (captions: Caption[]) => Caption[]) =>
+    set((state) => ({ captions: change(state.captions) }));
+
+  return {
+    video: null,
+    captions: [],
+    language: 'pt',
+    task: null,
+    message: null,
+    activeCaptionId: null,
+    activeWordId: null,
+
+    openVideo: (file) =>
+      runTask('Abrindo vídeo', async () => {
+        const info = await inspectVideo(file);
+        const previous = get().video;
+        if (previous) URL.revokeObjectURL(previous.url);
+        set({
+          video: { ...info, file, url: URL.createObjectURL(file) },
+          captions: [],
+          activeCaptionId: null,
+          activeWordId: null,
+        });
+      }),
+
+    transcribe: () =>
+      runTask('Extraindo áudio', async (signal) => {
+        const { video, language } = get();
+        if (!video) return;
+        const report = (label: string) => (progress: number) => set({ task: { label, progress } });
+
+        const audio = await extractAudio(video.file, {
+          signal,
+          onProgress: report('Extraindo áudio'),
+        });
+        set({ task: { label: 'Preparando modelo', progress: null } });
+        const transcriber = new WhisperTranscriber({
+          onDownload: (loaded, total) => {
+            // Small configuration files come first and say nothing about the real size.
+            if (total < 50e6) return;
+            report(`Carregando modelo (${Math.round(total / 1e6)} MB)`)(loaded / total);
+          },
+          onFallback: (failed, error) => {
+            console.warn('Transcription fell back from', failed, error);
+            set({ task: { label: 'Trocando para o modelo menor', progress: null } });
+          },
+        });
+        const words = await transcriber.transcribe(audio.samples, {
+          language,
+          signal,
+          onProgress: report('Transcrevendo'),
+        });
+        set({ captions: groupWords(words, video.duration) });
+      }),
+
+    cancelTask: () => controller?.abort(),
+
+    importSrt: (file) =>
+      runTask('Importando SRT', async () => {
+        const { captions, skipped } = parseSrt(await readTextFile(file));
+        if (captions.length === 0) {
+          set({ message: { kind: 'error', text: 'Nenhuma legenda válida foi encontrada neste SRT.' } });
+          return;
+        }
+        set({ captions });
+        if (skipped > 0) {
+          const text =
+            skipped === 1
+              ? '1 legenda foi ignorada por ter texto vazio ou tempo inválido.'
+              : `${skipped} legendas foram ignoradas por terem texto vazio ou tempo inválido.`;
+          set({ message: { kind: 'info', text } });
+        }
+      }),
+
+    exportSrt: () => {
+      const { video, captions } = get();
+      const name = video?.file.name.replace(/\.[^.]+$/, '') ?? 'legendas';
+      downloadText(`${name}.srt`, formatSrt(captions));
+    },
+
+    setLanguage: (language) => set({ language }),
+    setMessage: (message) => set({ message }),
+
+    setPlayhead: (time) => {
+      const caption = findCaptionAt(get().captions, time);
+      const word = caption?.words.findLast((candidate) => candidate.start <= time);
+      const activeCaptionId = caption?.id ?? null;
+      const activeWordId = word?.id ?? null;
+      const state = get();
+      if (state.activeCaptionId !== activeCaptionId || state.activeWordId !== activeWordId) {
+        set({ activeCaptionId, activeWordId });
+      }
+    },
+
+    setText: (id, text) => edit((captions) => setCaptionText(captions, id, text)),
+    setTimes: (id, times) => edit((captions) => setCaptionTimes(captions, id, times)),
+    split: (id, wordIndex) => edit((captions) => splitCaption(captions, id, wordIndex)),
+    merge: (id) => edit((captions) => mergeWithNext(captions, id)),
+    remove: (id) => edit((captions) => removeCaption(captions, id)),
+  };
+});
