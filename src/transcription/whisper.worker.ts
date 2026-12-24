@@ -1,38 +1,43 @@
 import {
   AutomaticSpeechRecognitionPipeline,
   pipeline,
-  WhisperTextStreamer,
   type DataType,
   type ProgressInfo,
 } from '@huggingface/transformers';
 import { AppError } from '../core/errors';
 import type { RawWord } from '../core/words';
 import { serveTask } from '../workers/serve-task';
+import { limitAlignment } from './limit-alignment';
 import {
   WHISPER_MODELS,
   type WhisperDevice,
+  type WhisperModel,
   type WhisperProgress,
   type WhisperRequest,
   type WhisperResult,
 } from './whisper-protocol';
 
 const SAMPLE_RATE = 16_000;
-const WINDOW_SECONDS = 30;
-const OVERLAP_SECONDS = 5;
 
 type Precision = { dtype: Record<string, DataType>; gpu: string | null };
 
-async function choosePrecision(device: WhisperDevice): Promise<Precision> {
+async function choosePrecision(model: WhisperModel, device: WhisperDevice): Promise<Precision> {
   if (device === 'wasm') {
     return { dtype: { encoder_model: 'q8', decoder_model_merged: 'q8' }, gpu: null };
   }
   const adapter = await navigator.gpu?.requestAdapter({ powerPreference: 'high-performance' });
   if (!adapter) throw new AppError('unsupported-browser', 'WebGPU is not available');
-  const encoder = adapter.features.has('shader-f16') ? 'fp16' : 'fp32';
+  const hasF16 = adapter.features.has('shader-f16');
   const { vendor, architecture } = adapter.info;
+  const gpu = `${vendor} ${architecture}`.trim();
+  if (model === 'turbo') {
+    // The fp16 encoder alone is 1.3 GB, so both parts are quantized to 4 bits.
+    const dtype = hasF16 ? 'q4f16' : 'q4';
+    return { dtype: { encoder_model: dtype, decoder_model_merged: dtype }, gpu };
+  }
   return {
-    dtype: { encoder_model: encoder, decoder_model_merged: 'q4' },
-    gpu: `${vendor} ${architecture}`.trim(),
+    dtype: { encoder_model: hasF16 ? 'fp16' : 'fp32', decoder_model_merged: 'q4' },
+    gpu,
   };
 }
 
@@ -44,8 +49,8 @@ function toModelError(error: unknown): unknown {
 }
 
 serveTask<WhisperRequest, WhisperResult, WhisperProgress>(async (request, onProgress) => {
-  const { audio, language, model, device } = request;
-  const { dtype, gpu } = await choosePrecision(device);
+  const { audio, segments, language, model, device } = request;
+  const { dtype, gpu } = await choosePrecision(model, device);
 
   // 'progress_total' counts an fp32 encoder that is never downloaded, so files are summed here.
   const files = new Map<string, { loaded: number; total: number }>();
@@ -69,27 +74,22 @@ serveTask<WhisperRequest, WhisperResult, WhisperProgress>(async (request, onProg
   const modelBytes = sumFiles('total');
   const loadMs = performance.now() - loadStart;
 
-  const duration = audio.length / SAMPLE_RATE;
-  const reportTime = (seconds: number) =>
-    onProgress({ stage: 'transcribe', progress: Math.min(seconds / duration, 1) });
-
+  const setAudioLength = limitAlignment(transcriber);
   const start = performance.now();
-  const output = await transcriber(audio, {
-    language,
-    task: 'transcribe',
-    return_timestamps: 'word',
-    ...(duration > WINDOW_SECONDS && {
-      chunk_length_s: WINDOW_SECONDS,
-      stride_length_s: OVERLAP_SECONDS,
-    }),
-    streamer: new WhisperTextStreamer(
-      transcriber.tokenizer as ConstructorParameters<typeof WhisperTextStreamer>[0],
-      { callback_function: () => {}, on_chunk_start: reportTime, on_chunk_end: reportTime },
-    ),
-  });
+  const words: RawWord[][] = [];
+  for (const segment of segments) {
+    const piece = audio.subarray(segment.start * SAMPLE_RATE, segment.end * SAMPLE_RATE);
+    setAudioLength(piece.length / SAMPLE_RATE);
+    const output = await transcriber(piece, {
+      language,
+      task: 'transcribe',
+      return_timestamps: 'word',
+    });
+    words.push((output.chunks ?? []).map(({ text, timestamp }) => ({ text, timestamp })));
+    onProgress({ stage: 'transcribe', progress: words.length / segments.length });
+  }
   const transcribeMs = performance.now() - start;
 
-  const words: RawWord[] = (output.chunks ?? []).map(({ text, timestamp }) => ({ text, timestamp }));
   return {
     result: { words, dtype: Object.values(dtype).join(' + '), gpu, modelBytes, loadMs, transcribeMs },
   };

@@ -1,7 +1,8 @@
 import { isSilent } from '../core/audio';
 import { AppError } from '../core/errors';
+import { splitAtPauses } from '../core/segments';
 import type { Word } from '../core/types';
-import { findTimingProblem, toWords } from '../core/words';
+import { findWidespreadProblem, joinSegments } from '../core/words';
 import { runWorkerTask } from '../workers/run-worker-task';
 import type { Transcriber } from './transcriber';
 import type {
@@ -47,7 +48,7 @@ export class WhisperTranscriber implements Transcriber {
     const { model, devices = ['webgpu', 'wasm'], onDownload, onAttempt } = this.options;
     if (isSilent(audio)) throw new AppError('no-speech', 'The audio is silent');
 
-    const duration = audio.length / SAMPLE_RATE;
+    const segments = splitAtPauses(audio, SAMPLE_RATE);
     let lastError: unknown = new AppError('unknown', 'No device to run on');
 
     for (const device of devices) {
@@ -60,7 +61,7 @@ export class WhisperTranscriber implements Transcriber {
         >({
           createWorker: () =>
             new Worker(new URL('./whisper.worker.ts', import.meta.url), { type: 'module' }),
-          request: { audio, language, model, device },
+          request: { audio, segments, language, model, device },
           signal,
           onProgress: (update) => {
             if (update.stage === 'download') onDownload?.(update.loaded, update.total);
@@ -68,11 +69,11 @@ export class WhisperTranscriber implements Transcriber {
           },
         });
 
-        const problem = findTimingProblem(raw, duration);
+        const problem = findWidespreadProblem(raw, segments);
         if (problem) throw new AppError('invalid-timestamps', `Invalid word times: ${problem}`);
 
         onAttempt?.({ device, ok: true, stats });
-        const words = toWords(raw, duration, TIMESTAMP_DELAY);
+        const words = joinSegments(raw, segments, TIMESTAMP_DELAY);
         if (words.length === 0) throw new AppError('no-speech', 'No speech detected');
         return words;
       } catch (error) {

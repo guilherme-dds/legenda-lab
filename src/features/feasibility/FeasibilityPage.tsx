@@ -27,7 +27,7 @@ const percent = (value: number) => `${Math.round(value * 100)}%`;
 
 export function FeasibilityPage() {
   const [file, setFile] = useState<File | null>(null);
-  const [model, setModel] = useState<WhisperModel>('base');
+  const [model, setModel] = useState<WhisperModel>('turbo');
   const [device, setDevice] = useState('auto');
   const [language, setLanguage] = useState('pt');
   const [status, setStatus] = useState('Escolha um vídeo de cerca de 30 segundos.');
@@ -74,7 +74,7 @@ export function FeasibilityPage() {
       setStatus('Preparando o modelo…');
       const transcriber = new WhisperTranscriber({
         model,
-        devices: DEVICE_CHOICES[device],
+        devices: model === 'turbo' ? ['webgpu'] : DEVICE_CHOICES[device],
         onDownload: (loaded, total) =>
           setStatus(`Carregando modelo: ${percent(loaded / total)} de ${Math.round(total / 1e6)} MB`),
         onAttempt: (attempt) => {
@@ -144,6 +144,7 @@ export function FeasibilityPage() {
           <select value={model} onChange={(event) => setModel(event.target.value as WhisperModel)}>
             <option value="base">base</option>
             <option value="small">small</option>
+            <option value="turbo">large-v3-turbo (só WebGPU)</option>
           </select>
         </label>{' '}
         <label>

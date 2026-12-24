@@ -1,3 +1,4 @@
+import type { Segment } from './segments';
 import type { Word } from './types';
 
 /** Word as returned by Whisper; the last word of a chunk may have no end. */
@@ -55,4 +56,43 @@ export function toWords(raw: readonly RawWord[], duration: number, delay = 0): W
       // Words merged from two audio windows can overlap by a few hundredths of a second.
       end: Math.min(word.end, all[index + 1]?.start ?? word.end),
     }));
+}
+
+/** Keeps the text of a segment with unusable times by spreading its words evenly over it. */
+function spreadEvenly(raw: readonly RawWord[], duration: number): RawWord[] {
+  const step = duration / raw.length;
+  return raw.map(({ text }, index) => ({ text, timestamp: [index * step, (index + 1) * step] }));
+}
+
+/**
+ * Tells whether the times are bad in most segments, which points to a faulty backend. A few
+ * bad segments are normal: noises and very short sounds confuse the model.
+ */
+export function findWidespreadProblem(
+  raw: readonly (readonly RawWord[])[],
+  segments: readonly Segment[],
+): TimingProblem | null {
+  const problems = segments.flatMap(({ start, end }, index) => {
+    const problem = findTimingProblem(raw[index] ?? [], end - start);
+    return problem ? [problem] : [];
+  });
+  return problems.length > segments.length / 2 ? (problems[0] ?? null) : null;
+}
+
+/** Places the words of each segment on the timeline of the whole audio. */
+export function joinSegments(
+  raw: readonly (readonly RawWord[])[],
+  segments: readonly Segment[],
+  delay = 0,
+): Word[] {
+  return segments
+    .flatMap(({ start, end }, index) => {
+      const duration = end - start;
+      const words = raw[index] ?? [];
+      const placed = findTimingProblem(words, duration)
+        ? toWords(spreadEvenly(words, duration), duration)
+        : toWords(words, duration, delay);
+      return placed.map((word) => ({ ...word, start: start + word.start, end: start + word.end }));
+    })
+    .map((word, index) => ({ ...word, id: `word-${index}` }));
 }
