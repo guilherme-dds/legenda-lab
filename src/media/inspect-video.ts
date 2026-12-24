@@ -1,0 +1,20 @@
+import { AppError } from '../core/errors';
+import { openInput } from './open-input';
+
+/** The exported file is built in memory, and browsers cap a single buffer near 2 GB. */
+const MAX_FILE_BYTES = 2 * 1024 ** 3;
+
+export type VideoInfo = { duration: number; hasAudio: boolean };
+
+/** Checks that a file can be edited, so problems show up when it is opened. */
+export async function inspectVideo(file: File): Promise<VideoInfo> {
+  if (file.size > MAX_FILE_BYTES) throw new AppError('file-too-large', `${file.size} bytes`);
+  using input = await openInput(file);
+  const video = await input.getPrimaryVideoTrack();
+  if (!video) throw new AppError('no-video', 'The file has no video track');
+  if (!(await video.canDecode())) {
+    throw new AppError('unsupported-format', `Cannot decode codec ${await video.getCodec()}`);
+  }
+  const audio = await input.getPrimaryAudioTrack();
+  return { duration: await input.computeDuration(), hasAudio: audio !== null };
+}

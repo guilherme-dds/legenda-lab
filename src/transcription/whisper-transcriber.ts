@@ -21,23 +21,25 @@ const SAMPLE_RATE = 16_000;
  */
 const TIMESTAMP_DELAY = 0.25;
 
-export type WhisperAttempt = { device: WhisperDevice } & (
-  | { ok: true; stats: Omit<WhisperResult, 'words'> }
-  | { ok: false; reason: string }
-);
+export type WhisperSetup = { model: WhisperModel; device: WhisperDevice };
+
+/** The large model needs a GPU; without one, the small model keeps the wait bearable. */
+const DEFAULT_SETUPS: readonly WhisperSetup[] = [
+  { model: 'turbo', device: 'webgpu' },
+  { model: 'small', device: 'wasm' },
+];
 
 type WhisperOptions = {
-  model: WhisperModel;
-  /** Devices in order of preference; the next one is tried when one fails. */
-  devices?: readonly WhisperDevice[];
+  /** In order of preference; the next one is tried when one fails. */
+  setups?: readonly WhisperSetup[];
   onDownload?: (loaded: number, total: number) => void;
-  onAttempt?: (attempt: WhisperAttempt) => void;
+  onFallback?: (failed: WhisperSetup, error: unknown) => void;
 };
 
 export class WhisperTranscriber implements Transcriber {
   private readonly options: WhisperOptions;
 
-  constructor(options: WhisperOptions) {
+  constructor(options: WhisperOptions = {}) {
     this.options = options;
   }
 
@@ -45,23 +47,23 @@ export class WhisperTranscriber implements Transcriber {
     audio: Float32Array,
     { language, signal, onProgress }: Parameters<Transcriber['transcribe']>[1],
   ): Promise<Word[]> {
-    const { model, devices = ['webgpu', 'wasm'], onDownload, onAttempt } = this.options;
+    const { setups = DEFAULT_SETUPS, onDownload, onFallback } = this.options;
     if (isSilent(audio)) throw new AppError('no-speech', 'The audio is silent');
 
     const segments = splitAtPauses(audio, SAMPLE_RATE);
     let lastError: unknown = new AppError('unknown', 'No device to run on');
 
-    for (const device of devices) {
+    for (const setup of setups) {
       try {
         // The audio is copied, not transferred, so it survives for the next device.
-        const { words: raw, ...stats } = await runWorkerTask<
+        const { words: raw } = await runWorkerTask<
           WhisperRequest,
           WhisperResult,
           WhisperProgress
         >({
           createWorker: () =>
             new Worker(new URL('./whisper.worker.ts', import.meta.url), { type: 'module' }),
-          request: { audio, segments, language, model, device },
+          request: { audio, segments, language, ...setup },
           signal,
           onProgress: (update) => {
             if (update.stage === 'download') onDownload?.(update.loaded, update.total);
@@ -72,13 +74,12 @@ export class WhisperTranscriber implements Transcriber {
         const problem = findWidespreadProblem(raw, segments);
         if (problem) throw new AppError('invalid-timestamps', `Invalid word times: ${problem}`);
 
-        onAttempt?.({ device, ok: true, stats });
         const words = joinSegments(raw, segments, TIMESTAMP_DELAY);
         if (words.length === 0) throw new AppError('no-speech', 'No speech detected');
         return words;
       } catch (error) {
         if (!canRetryOnAnotherDevice(error, signal)) throw error;
-        onAttempt?.({ device, ok: false, reason: error instanceof Error ? error.message : String(error) });
+        onFallback?.(setup, error);
         lastError = error;
       }
     }

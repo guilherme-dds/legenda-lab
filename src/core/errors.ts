@@ -1,6 +1,8 @@
 export type AppErrorCode =
   | 'unsupported-browser'
   | 'unsupported-format'
+  | 'file-too-large'
+  | 'no-video'
   | 'no-audio'
   | 'no-speech'
   | 'model-download'

@@ -4,7 +4,6 @@ import type { RawWord } from '../core/words';
 export type WhisperDevice = 'webgpu' | 'wasm';
 
 export const WHISPER_MODELS = {
-  base: 'onnx-community/whisper-base_timestamped',
   small: 'onnx-community/whisper-small_timestamped',
   turbo: 'onnx-community/whisper-large-v3-turbo_timestamped',
 } as const;
