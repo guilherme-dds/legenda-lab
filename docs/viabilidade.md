@@ -2,7 +2,7 @@
 
 Data dos testes: 22/12/2026.
 
-**Conclusão parcial:** o fluxo completo (abrir, transcrever com tempo por palavra e exportar MP4 com o áudio original) funciona no navegador. Falta validar com fala humana e no Chrome e no Edge instalados. Até aqui os testes usaram voz sintética.
+**Conclusão parcial:** o fluxo completo (abrir, transcrever com tempo por palavra e exportar MP4 com o áudio original) funciona no navegador. O teste com fala humana levou à troca do modelo e da forma de dividir o áudio, descrita em "Segunda rodada". Os números das seções seguintes são da primeira rodada, com voz sintética.
 
 ## Ambiente
 
@@ -64,6 +64,32 @@ A correção é a constante `TIMESTAMP_DELAY`, em `src/transcription/whisper-tra
 6. **Tamanho do download:** o total agregado da biblioteca conta um arquivo que não é baixado. O app soma os arquivos reais.
 7. **Hospedagem:** o build inclui um arquivo WASM de 26,9 MB, e o site precisa enviar os cabeçalhos COOP e COEP. Isso limita as opções de deploy na Etapa 1.
 
+## Segunda rodada: fala humana (24/12/2026)
+
+Vídeo real em português, 38 s, 2560x1440 a 60 fps, com a mesma frase repetida, erros de fala, pausas longas e volume médio de -39,8 dB.
+
+**Relato do teste manual com a versão anterior:** o base inventou palavras sem relação com a fala. O small acertou mais e ficou mais sincronizado, mas ainda com palavras sem sentido.
+
+**Causa encontrada na divisão do áudio:** acima de 30 s, o Transformers.js usa janelas sobrepostas e as une comparando o texto. Com o large-v3-turbo, isso gerou tempos fora de ordem até no clipe sintético limpo. Mudanças:
+
+1. O áudio é cortado nas pausas, e cada trecho é transcrito sozinho (`src/core/segments.ts`).
+2. O alinhamento das palavras para no fim do áudio real, e não nos 30 s de preenchimento (`src/transcription/limit-alignment.ts`). Isso usa um método interno da biblioteca, com a versão fixada.
+3. Um trecho isolado com tempos ruins mantém o texto, com as palavras distribuídas por igual. O resultado só é rejeitado se a maioria dos trechos falhar.
+
+| Modelo (WebGPU) | Download | Transcrever 38 s | Vídeo real |
+|---|---|---|---|
+| small | 413 MB | ~10 s | errou o nome próprio em 4 das 5 repetições completas |
+| large-v3-turbo (q4f16) | 566 MB | ~11 s | errou o nome em 1 das 5, e um verbo em outra |
+
+- No clipe sintético, o turbo acertou as 59 palavras.
+- Com ruído e tons de fundo, os dois ainda inventam palavras em alguns trechos.
+- Normalizar o volume não melhorou o texto.
+- A repetição em que a fala foi interrompida não foi avaliada: falta conferir de ouvido.
+
+**Decisão:** large-v3-turbo quando houver WebGPU. Sem WebGPU, o small em WASM.
+
+Os itens 4 e 5 da lista de problemas mudaram: as palavras não passam mais do fim do trecho, e o progresso avança a cada trecho.
+
 ## O que foi testado
 
 - WebGPU e WASM, cada um separadamente, com base e small
@@ -74,7 +100,8 @@ A correção é a constante `TIMESTAMP_DELAY`, em `src/transcription/whisper-tra
 
 ## O que falta testar
 
-- Vídeo real com fala humana: texto, sincronia e escolha entre base e small
+- Sincronia do vídeo real, assistindo ao MP4 exportado com o turbo
+- Fala com trilha sonora de verdade
 - Chrome e Edge instalados
 - Falha de rede ao baixar o modelo e falta de memória (há tratamento no código, mas não foi exercitado)
 - Computador sem WebGPU e vídeos longos
