@@ -58,9 +58,10 @@ describe('cleanPunctuation', () => {
     ['Oi. Tudo bem.', 'Oi Tudo bem'],
     ['“Ele voltou.”', '“Ele voltou”'],
     ['Será... sim… não?! é!', 'Será... sim… não?! é!'],
-    ['custa 3.5, tá', 'custa 3.5, tá'],
-    ['O Scott, antes de sair,', 'O Scott, antes de sair'],
-    ['“O Scott,”', '“O Scott”'],
+    ['custa 3.5, ou 3,5', 'custa 3.5 ou 3,5'],
+    ['O Scott, antes de sair,', 'O Scott antes de sair'],
+    ['“O Scott,” disse', '“O Scott” disse'],
+    [',', ','],
     ['.', '.'],
   ])('turns "%s" into "%s"', (text, expected) => {
     expect(clean(text)).toBe(expected);

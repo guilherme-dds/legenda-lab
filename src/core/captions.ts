@@ -61,18 +61,17 @@ export function groupWords(words: readonly Word[], duration = Infinity): Caption
   });
 }
 
+/** A full stop or commas at the end of a word, maybe before a closing quote. */
+const DROPPED = /(?:(?<=[^.])\.|(?<=[^,]),+)(?=["'”’»)]*$)/;
+
 /**
- * Drops the full stop of each sentence and the comma at the end of a caption. Ellipses, question
- * and exclamation marks stay, and so do dots inside a word, as in "3.5".
+ * Drops full stops and commas, which captions do without. Ellipses, question and exclamation
+ * marks stay, and so does what is inside a word, as in "3.5" and "3,5".
  */
 export function cleanPunctuation(captions: readonly Caption[]): Caption[] {
   return captions.map((caption) => ({
     ...caption,
-    words: caption.words.map((word, index) => {
-      const text = word.text.replace(/(?<=[^.])\.(?=["'”’»)]*$)/, '');
-      const isLast = index === caption.words.length - 1;
-      return { ...word, text: isLast ? text.replace(/(?<=.),(?=["'”’»)]*$)/, '') : text };
-    }),
+    words: caption.words.map((word) => ({ ...word, text: word.text.replace(DROPPED, '') })),
   }));
 }
 
