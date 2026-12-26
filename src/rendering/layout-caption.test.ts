@@ -6,11 +6,13 @@ const WIDTH = 1000;
 const options = { fontSize: 100, measure: (text: string) => text.length * 50 };
 
 describe('layoutCaption', () => {
-  it('centres a single line', () => {
-    const { words } = layoutCaption(['aaaa', 'bb'], WIDTH, options);
+  it('places the words of a line', () => {
+    const { width, words } = layoutCaption(['aaaa', 'bb', 'c'], WIDTH, options);
+    expect(width).toBe(450);
     expect(words).toEqual([
-      { text: 'aaaa', x: 425, y: 60 },
-      { text: 'bb', x: 625, y: 60 },
+      { text: 'aaaa', x: 100, y: 60 },
+      { text: 'bb', x: 300, y: 60 },
+      { text: 'c', x: 425, y: 60 },
     ]);
   });
 

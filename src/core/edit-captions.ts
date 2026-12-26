@@ -132,6 +132,7 @@ export function cutCaptions(captions: readonly Caption[], time: number): readonl
         end: time,
       },
       {
+        ...caption,
         id: crypto.randomUUID(),
         words: right.map((word) => ({ ...word, start: Math.max(word.start, time) })),
         start: time,
@@ -155,7 +156,7 @@ export function splitCaption(
     if (left.length === 0 || cut === undefined) return [caption];
     return [
       { ...caption, words: left, end: cut },
-      { id: crypto.randomUUID(), words: right, start: cut, end: caption.end },
+      { ...caption, id: crypto.randomUUID(), words: right, start: cut },
     ];
   });
 }

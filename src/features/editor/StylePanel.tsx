@@ -125,10 +125,16 @@ function TextSection() {
         onChange={(size) => updateStyle({ size })}
       />
       <SliderField
-        label="Altura"
-        value={style.position}
+        label="Horizontal"
+        value={style.position.x}
         max={1}
-        onChange={(position) => updateStyle({ position })}
+        onChange={(x) => updateStyle({ position: { ...style.position, x } })}
+      />
+      <SliderField
+        label="Altura"
+        value={style.position.y}
+        max={1}
+        onChange={(y) => updateStyle({ position: { ...style.position, y } })}
       />
       <label className="grid grid-cols-[6.5rem_1fr] items-center gap-3 text-sm">
         <span className="text-muted-foreground">Maiúsculas</span>

@@ -1,3 +1,5 @@
+import type { Position } from './types';
+
 export type StylePreset = 'classic' | 'highlight' | 'cinema' | 'glow';
 
 /** Lengths are relative, so a style looks the same at any resolution. */
@@ -17,8 +19,8 @@ export type CaptionStyle = {
   glow: number;
   /** Words appear when spoken and leave one at a time at the end. */
   animated: boolean;
-  /** Vertical centre of the text, from 0 (top) to 1 (bottom). */
-  position: number;
+  /** Where captions go, unless they were placed by hand. */
+  position: Position;
 };
 
 export const STYLE_PRESETS: Record<StylePreset, CaptionStyle> = {
@@ -33,7 +35,7 @@ export const STYLE_PRESETS: Record<StylePreset, CaptionStyle> = {
     outlineColor: '#000000',
     glow: 0,
     animated: false,
-    position: 0.72,
+    position: { x: 0.5, y: 0.72 },
   },
   highlight: {
     preset: 'highlight',
@@ -46,7 +48,7 @@ export const STYLE_PRESETS: Record<StylePreset, CaptionStyle> = {
     outlineColor: '#000000',
     glow: 0,
     animated: false,
-    position: 0.68,
+    position: { x: 0.5, y: 0.68 },
   },
   cinema: {
     preset: 'cinema',
@@ -59,7 +61,7 @@ export const STYLE_PRESETS: Record<StylePreset, CaptionStyle> = {
     outlineColor: '#000000',
     glow: 0,
     animated: false,
-    position: 0.88,
+    position: { x: 0.5, y: 0.88 },
   },
   glow: {
     preset: 'glow',
@@ -72,7 +74,7 @@ export const STYLE_PRESETS: Record<StylePreset, CaptionStyle> = {
     outlineColor: '#000000',
     glow: 0.8,
     animated: true,
-    position: 0.56,
+    position: { x: 0.5, y: 0.56 },
   },
 };
 

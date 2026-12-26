@@ -1,8 +1,14 @@
 import type { Lane } from '@/core/caption-flow';
+import { EDGE_MARGIN } from '@/core/caption-position';
 
 export type PlacedWord = { text: string; x: number; y: number };
-/** Word heights are measured from the top of the block. */
-export type CaptionLayout = { words: PlacedWord[]; fontSize: number; height: number };
+/** Word positions are measured from the top left corner of the block. */
+export type CaptionLayout = {
+  words: PlacedWord[];
+  fontSize: number;
+  width: number;
+  height: number;
+};
 
 type Options = {
   fontSize: number;
@@ -12,7 +18,6 @@ type Options = {
 
 const MAX_LINE_WIDTH = 0.86;
 export const LINE_HEIGHT = 1.2;
-const EDGE_MARGIN = 0.03;
 
 function wrap(widths: readonly number[], space: number, maxWidth: number): number[][] {
   const lines: number[][] = [];
@@ -43,13 +48,13 @@ function wrapBalanced(widths: readonly number[], space: number, maxWidth: number
   return wrap(widths, space, high);
 }
 
-/** Gives every word its centre point, with lines centred on the frame. A word wider than the frame shrinks the whole caption. */
+/** Gives every word its centre point, with centred lines. A word wider than the frame shrinks the whole caption. */
 export function layoutCaption(
   texts: readonly string[],
   frameWidth: number,
   options: Options,
 ): CaptionLayout {
-  if (texts.length === 0) return { words: [], fontSize: options.fontSize, height: 0 };
+  if (texts.length === 0) return { words: [], fontSize: options.fontSize, width: 0, height: 0 };
   const maxWidth = frameWidth * MAX_LINE_WIDTH;
   const natural = texts.map(options.measure);
   const shrink = Math.min(1, maxWidth / Math.max(...natural));
@@ -60,10 +65,14 @@ export function layoutCaption(
   const lines = wrapBalanced(widths, space, maxWidth);
   const lineHeight = fontSize * LINE_HEIGHT;
 
+  const lineWidths = lines.map(
+    (line) =>
+      line.reduce((sum, index) => sum + (widths[index] ?? 0), 0) + space * (line.length - 1),
+  );
+  const blockWidth = Math.max(...lineWidths);
+
   const words = lines.flatMap((line, lineIndex) => {
-    const lineWidth =
-      line.reduce((sum, index) => sum + (widths[index] ?? 0), 0) + space * (line.length - 1);
-    let x = (frameWidth - lineWidth) / 2;
+    let x = (blockWidth - (lineWidths[lineIndex] ?? 0)) / 2;
     const y = (lineIndex + 0.5) * lineHeight;
     return line.map((index) => {
       const width = widths[index] ?? 0;
@@ -72,7 +81,7 @@ export function layoutCaption(
       return placed;
     });
   });
-  return { words, fontSize, height: lines.length * lineHeight };
+  return { words, fontSize, width: blockWidth, height: lines.length * lineHeight };
 }
 
 type Placement = {

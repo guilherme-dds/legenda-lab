@@ -1,6 +1,7 @@
 import { temporal } from 'zundo';
 import { create, type StateCreator } from 'zustand';
 import { STYLE_PRESETS, type CaptionStyle, type StylePreset } from '@/core/caption-style';
+import { setCaptionPosition } from '@/core/caption-position';
 import { findCaptionAt, groupWords, cleanPunctuation } from '@/core/captions';
 import {
   cutCaptions,
@@ -14,7 +15,7 @@ import {
 import { moveWord, removeWord, setWordTimes } from '@/core/edit-words';
 import { DEFAULT_FRAMING, type Framing } from '@/core/frame';
 import { formatSrt, parseSrt } from '@/core/srt';
-import type { Caption } from '@/core/types';
+import type { Caption, Position } from '@/core/types';
 import { spokenWordIndex } from '@/core/word-animation';
 import { exportVideo } from '@/export/export-video';
 import { describeError, isAbort } from '@/lib/error-messages';
@@ -78,6 +79,10 @@ type EditorState = {
   move: (id: string, start: number) => void;
   setWordTimes: (wordId: string, times: { start?: number; end?: number }) => void;
   moveWord: (wordId: string, start: number) => void;
+  /** Null puts the caption back where the style says. */
+  setPosition: (id: string, position: Position | null) => void;
+  /** Makes the position of one caption the usual one, for all of them. */
+  applyPositionToAll: (id: string) => void;
   cutAt: (time: number) => void;
   split: (id: string, wordIndex: number) => void;
   merge: (id: string) => void;
@@ -319,6 +324,16 @@ const createEditor: StateCreator<EditorState, [['temporal', unknown]]> = (set, g
       edit((captions) => setWordTimes(captions, wordId, times, wordOptions())),
     moveWord: (wordId, start) =>
       edit((captions) => moveWord(captions, wordId, start, wordOptions())),
+    setPosition: (id, position) => edit((captions) => setCaptionPosition(captions, id, position)),
+    applyPositionToAll: (id) => {
+      const { captions, style, task } = get();
+      const position = captions.find((caption) => caption.id === id)?.position;
+      if (task || !position) return;
+      set({
+        style: { ...style, position },
+        captions: captions.map((caption) => ({ ...caption, position: undefined })),
+      });
+    },
     cutAt: (time) => edit((captions) => cutCaptions(captions, time)),
     split: (id, wordIndex) => edit((captions) => splitCaption(captions, id, wordIndex)),
     merge: (id) => edit((captions) => mergeWithNext(captions, id)),

@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { rulerTimes, snapBlock, snapTime, stackStairs } from './timeline';
+import { rulerTimes, snapBlock, snapTo, stackStairs } from './timeline';
 
-describe('snapTime', () => {
+describe('snapTo', () => {
   it('picks the closest target in reach', () => {
-    expect(snapTime(1, [0.95, 1.02], 0.1)).toBe(1.02);
-    expect(snapTime(1, [1.2], 0.1)).toBe(1);
+    expect(snapTo(1, [0.95, 1.02], 0.1)).toBe(1.02);
+    expect(snapTo(1, [1.2], 0.1)).toBe(1);
   });
 });
 

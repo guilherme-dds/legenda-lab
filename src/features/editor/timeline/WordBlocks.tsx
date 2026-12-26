@@ -1,6 +1,6 @@
 import { memo, useEffect, useMemo, useRef, type PointerEvent, type RefObject } from 'react';
 import { captionUntil } from '@/core/caption-flow';
-import { snapBlock, snapTime, stackStairs } from '@/core/timeline';
+import { snapBlock, snapTo, stackStairs } from '@/core/timeline';
 import type { Caption } from '@/core/types';
 import { wordExit } from '@/core/word-animation';
 import { cn } from '@/lib/utils';
@@ -98,7 +98,7 @@ const WordStairs = memo(function WordStairs(props: StairsProps) {
     const targets = [videoRef.current?.currentTime ?? 0];
     const tolerance = SNAP_DISTANCE / pixelsPerSecond;
     if (edge && !wholeCaption) {
-      setWordTimes(wordId, { [edge]: snapTime(current[edge] + shift, targets, tolerance) });
+      setWordTimes(wordId, { [edge]: snapTo(current[edge] + shift, targets, tolerance) });
       return;
     }
     const snapped = snapBlock(start + shift, end - start, targets, tolerance);

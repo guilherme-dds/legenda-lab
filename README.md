@@ -11,6 +11,7 @@ Editor de legendas para vídeos curtos que roda 100% no navegador. Ele transcrev
 - Transcreve em português ou inglês, com o tempo de cada palavra.
 - Edita texto e tempo, divide, junta e exclui legendas.
 - Mostra uma linha do tempo com forma de onda e zoom, onde cada palavra é um bloco: arraste as pontas para mudar quando ela entra ou sai da tela.
+- Posiciona cada legenda arrastando-a sobre o vídeo, com uma grade que encaixa no centro e nos terços.
 - Desfaz e refaz qualquer edição, com atalhos de teclado (tecle `?` para ver a lista).
 - Importa e exporta SRT.
 - Muda o quadro para 9:16, 1:1 ou 16:9, cortando ou encaixando o vídeo.

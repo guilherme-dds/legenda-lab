@@ -7,6 +7,7 @@ import { toTexts } from '@/core/spread-words';
 import type { Caption } from '@/core/types';
 import { cn } from '@/lib/utils';
 import { useEditorStore } from '@/store/editor-store';
+import { PositionActions } from './PositionActions';
 import { TimeInput } from './TimeInput';
 import { WordStrip } from './WordStrip';
 
@@ -117,6 +118,7 @@ export const CaptionRow = memo(function CaptionRow({ caption, number, isLast, on
       />
       <div className="px-2">
         <WordStrip caption={caption} active={active} onSeek={onSeek} />
+        <PositionActions caption={caption} />
       </div>
     </li>
   );

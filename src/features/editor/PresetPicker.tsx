@@ -36,7 +36,11 @@ function PresetSample({ preset }: { preset: StylePreset }) {
     const ctx = canvasRef.current?.getContext('2d');
     if (!ctx) return;
     ctx.clearRect(0, 0, SAMPLE_FRAME.width, SAMPLE_FRAME.height);
-    const style = { ...STYLE_PRESETS[preset], size: SAMPLE_SIZES[preset], position: 0.5 };
+    const style = {
+      ...STYLE_PRESETS[preset],
+      size: SAMPLE_SIZES[preset],
+      position: { x: 0.5, y: 0.5 },
+    };
     drawCaption(ctx, SAMPLE_FRAME, [SAMPLE], style, 3);
     // A font that has just loaded changes the sample too.
   }, [preset, fontFiles]);

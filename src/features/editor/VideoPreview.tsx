@@ -1,8 +1,8 @@
 import { useCallback, useMemo, useRef, type RefObject } from 'react';
 import { outputSize, placeSource } from '@/core/frame';
-import { togglePlay } from '@/lib/video';
 import { drawCaption } from '@/rendering/draw-caption';
 import { useEditorStore, type LoadedVideo } from '@/store/editor-store';
+import { PositionOverlay } from './PositionOverlay';
 import { useVideoClock } from './use-video-clock';
 
 type Props = { video: LoadedVideo; videoRef: RefObject<HTMLVideoElement | null> };
@@ -53,7 +53,6 @@ export function VideoPreview({ video, videoRef }: Props) {
             width: percent(picture.width, frame.width),
             height: percent(picture.height, frame.height),
           }}
-          onClick={(event) => togglePlay(event.currentTarget)}
           onError={() =>
             setMessage({ kind: 'error', text: 'O navegador não conseguiu reproduzir este vídeo.' })
           }
@@ -64,6 +63,7 @@ export function VideoPreview({ video, videoRef }: Props) {
           height={frame.height}
           className="pointer-events-none absolute inset-0 size-full"
         />
+        <PositionOverlay frame={frame} videoRef={videoRef} canvasRef={canvasRef} />
       </div>
     </div>
   );

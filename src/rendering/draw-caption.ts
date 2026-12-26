@@ -1,9 +1,10 @@
 import { canvasFont, type CaptionStyle } from '@/core/caption-style';
+import { keepInside } from '@/core/caption-position';
 import { findVisibleCaptions, type VisibleCaption } from '@/core/caption-flow';
 import type { Size } from '@/core/frame';
 import type { Caption } from '@/core/types';
 import { animateWord, spokenWordIndex } from '@/core/word-animation';
-import { layoutCaption, LINE_HEIGHT, placeBlock } from './layout-caption';
+import { layoutCaption, LINE_HEIGHT, placeBlock, type CaptionLayout } from './layout-caption';
 
 type Context2D = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
 
@@ -26,34 +27,76 @@ export function drawCaption(
   }
 }
 
-function drawVisible(
+type PlacedCaption = CaptionLayout & { left: number; top: number };
+
+/** Lays the caption out and finds its place: its own, or the one given by the style. */
+function placeCaption(
   ctx: Context2D,
   frame: Size,
-  { caption, until, lane, first }: VisibleCaption,
+  { caption, lane, first }: VisibleCaption,
   style: CaptionStyle,
-  time: number,
-): void {
-  ctx.save();
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.lineJoin = 'round';
-
+): PlacedCaption {
   const requestedSize = Math.min(frame.width, frame.height) * style.size;
   ctx.font = canvasFont(style.font, requestedSize);
-  const layout = ({ words }: Caption) =>
+  const arrange = ({ words }: Caption) =>
     layoutCaption(
       words.map(({ text }) => (style.uppercase ? text.toLocaleUpperCase() : text)),
       frame.width,
       { fontSize: requestedSize, measure: (text) => ctx.measureText(text).width },
     );
-  const { words, fontSize, height } = layout(caption);
+  const layout = arrange(caption);
+  const { width, height } = layout;
+  const { x, y } = caption.position ?? style.position;
+  const left = keepInside(x, width / frame.width) * frame.width - width / 2;
   const top = placeBlock(frame.height, {
-    lane,
+    lane: caption.position ? null : lane,
     height,
-    firstHeight: first === caption ? height : layout(first).height,
-    position: style.position,
+    firstHeight: first === caption ? height : arrange(first).height,
+    position: y,
     lineHeight: requestedSize * LINE_HEIGHT,
   });
+  return { ...layout, left, top };
+}
+
+export type CaptionBox = {
+  caption: Caption;
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+};
+
+/** Where the captions visible at `time` are drawn, in pixels of the frame. */
+export function findCaptionBoxes(
+  ctx: Context2D,
+  frame: Size,
+  captions: readonly Caption[],
+  style: CaptionStyle,
+  time: number,
+): CaptionBox[] {
+  ctx.save();
+  const boxes = findVisibleCaptions(captions, time, style.animated).map((visible) => {
+    const { left, top, width, height } = placeCaption(ctx, frame, visible, style);
+    return { caption: visible.caption, left, top, width, height };
+  });
+  ctx.restore();
+  return boxes;
+}
+
+function drawVisible(
+  ctx: Context2D,
+  frame: Size,
+  visible: VisibleCaption,
+  style: CaptionStyle,
+  time: number,
+): void {
+  const { caption, until } = visible;
+  ctx.save();
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.lineJoin = 'round';
+
+  const { words, fontSize, left, top } = placeCaption(ctx, frame, visible, style);
   ctx.font = canvasFont(style.font, fontSize);
   ctx.lineWidth = fontSize * style.outline;
   ctx.strokeStyle = style.outlineColor;
@@ -90,7 +133,7 @@ function drawVisible(
       if (opacity <= 0) return;
       ctx.save();
       ctx.globalAlpha = opacity;
-      ctx.translate(x, top + y);
+      ctx.translate(left + x, top + y);
       ctx.scale(scale, scale);
       drawLayer(text, (index === spoken && style.highlightColor) || style.color);
       ctx.restore();

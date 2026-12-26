@@ -16,6 +16,7 @@ const SHORTCUTS = [
   ['Ctrl + Z', 'Desfazer'],
   ['Ctrl + Shift + Z', 'Refazer'],
   ['Shift + arrastar', 'Mover a legenda inteira na linha do tempo'],
+  ['Arrastar no vídeo', 'Mudar a posição da legenda'],
   ['Ctrl + roda do mouse', 'Zoom na linha do tempo'],
   ['?', 'Mostrar esta lista'],
 ];
