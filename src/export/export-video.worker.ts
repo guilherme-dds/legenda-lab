@@ -8,6 +8,7 @@ import {
   type Input,
 } from 'mediabunny';
 import { AppError } from '../core/errors';
+import { outputSize, placeSource } from '../core/frame';
 import { openInput } from '../media/open-input';
 import { drawCaption } from '../rendering/draw-caption';
 import { serveTask } from '../workers/serve-task';
@@ -29,13 +30,24 @@ async function describeAudio(source: Input, video: Blob): Promise<ExportResult['
   return identical ? 'copied' : 'transcoded';
 }
 
-serveTask<ExportRequest, ExportResult, number>(async ({ file, captions }, onProgress) => {
+serveTask<ExportRequest, ExportResult, number>(async (request, onProgress) => {
+  const { file, captions, style, framing } = request;
   const start = performance.now();
   using input = await openInput(file);
+  const track = await input.getPrimaryVideoTrack();
+  if (!track) throw new AppError('no-video', 'The file has no video track');
+  const source = {
+    width: await track.getDisplayWidth(),
+    height: await track.getDisplayHeight(),
+  };
+  const frame = outputSize(source, framing.format);
+  const picture = placeSource(source, frame, framing);
+  const ctx = new OffscreenCanvas(frame.width, frame.height).getContext('2d', { alpha: false });
+  if (!ctx) throw new AppError('unsupported-browser', 'Canvas 2D is not available');
+
   // The output starts at 0, so captions (in file time) need the source's own start offset.
   const timeOffset = Math.max(0, await input.getFirstTimestamp());
   const target = new BufferTarget();
-  let ctx: OffscreenCanvasRenderingContext2D | null = null;
 
   const conversion = await Conversion.init({
     input,
@@ -44,12 +56,13 @@ serveTask<ExportRequest, ExportResult, number>(async ({ file, captions }, onProg
     video: {
       codec: 'avc',
       quality: new Quality('high'),
+      processedWidth: frame.width,
+      processedHeight: frame.height,
       process: (sample) => {
-        const size = { width: sample.displayWidth, height: sample.displayHeight };
-        ctx ??= new OffscreenCanvas(size.width, size.height).getContext('2d', { alpha: false });
-        if (!ctx) throw new AppError('unsupported-browser', 'Canvas 2D is not available');
-        sample.draw(ctx, 0, 0, size.width, size.height);
-        drawCaption(ctx, size, captions, sample.timestamp + timeOffset);
+        ctx.fillStyle = '#000';
+        ctx.fillRect(0, 0, frame.width, frame.height);
+        sample.draw(ctx, picture.x, picture.y, picture.width, picture.height);
+        drawCaption(ctx, frame, captions, style, sample.timestamp + timeOffset);
         return ctx.canvas;
       },
     },

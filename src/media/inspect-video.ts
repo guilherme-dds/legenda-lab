@@ -1,10 +1,11 @@
 import { AppError } from '../core/errors';
+import type { Size } from '../core/frame';
 import { openInput } from './open-input';
 
 /** The exported file is built in memory, and browsers cap a single buffer near 2 GB. */
 const MAX_FILE_BYTES = 2 * 1024 ** 3;
 
-export type VideoInfo = { duration: number; hasAudio: boolean };
+export type VideoInfo = { duration: number; size: Size; hasAudio: boolean };
 
 /** Checks that a file can be edited, so problems show up when it is opened. */
 export async function inspectVideo(file: File): Promise<VideoInfo> {
@@ -16,5 +17,9 @@ export async function inspectVideo(file: File): Promise<VideoInfo> {
     throw new AppError('unsupported-format', `Cannot decode codec ${await video.getCodec()}`);
   }
   const audio = await input.getPrimaryAudioTrack();
-  return { duration: await input.computeDuration(), hasAudio: audio !== null };
+  return {
+    duration: await input.computeDuration(),
+    size: { width: await video.getDisplayWidth(), height: await video.getDisplayHeight() },
+    hasAudio: audio !== null,
+  };
 }
