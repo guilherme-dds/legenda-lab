@@ -15,6 +15,7 @@ import { spokenWordIndex } from '../core/word-animation';
 import { exportVideo } from '../export/export-video';
 import { describeError, isAbort } from '../lib/error-messages';
 import { downloadFile, readTextFile } from '../lib/files';
+import { loadLocalFonts } from '../lib/local-fonts';
 import { extractAudio } from '../media/extract-audio';
 import { inspectVideo, type VideoInfo } from '../media/inspect-video';
 import { registerFont, type FontFile } from '../rendering/register-font';
@@ -209,9 +210,14 @@ export const useEditorStore = create<EditorState>()((set, get) => {
     },
 
     restoreFonts: async () => {
-      const fonts = await loadFontFiles();
-      await Promise.all(fonts.map(registerFont));
-      set({ fontFiles: fonts });
+      const sources = await Promise.allSettled([loadFontFiles(), loadLocalFonts()]);
+      const found = sources.flatMap((source) => (source.status === 'fulfilled' ? source.value : []));
+      // A font chosen by hand comes first and wins over an installed one with the same name.
+      const fonts = found.filter(
+        (font, index) => found.findIndex(({ name }) => name === font.name) === index,
+      );
+      const results = await Promise.allSettled(fonts.map(registerFont));
+      set({ fontFiles: fonts.filter((_, index) => results[index]?.status === 'fulfilled') });
     },
 
     setLanguage: (language) => set({ language }),

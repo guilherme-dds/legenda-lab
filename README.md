@@ -13,7 +13,7 @@ Editor de legendas que roda 100% no navegador. O vídeo nunca sai do computador.
 - Escolher entre quatro estilos (Clássico, Destaque, Cinema e Glow) e ajustar fonte, tamanho, cor, contorno, brilho e altura.
 - Ver a legenda sobre o vídeo e exportar um MP4 igual à prévia.
 
-As fontes vêm do computador. O estilo Glow usa a fonte Designer; se o navegador não a encontrar, o app avisa e aceita o arquivo da fonte. O Brave, por exemplo, esconde fontes instaladas.
+As fontes vêm do computador. O estilo Glow usa a fonte Designer; se o navegador não a encontrar, o app avisa e aceita o arquivo da fonte. O Brave, por exemplo, esconde fontes instaladas. Com `npm run dev` no Windows, as fontes instaladas pelo usuário são carregadas sozinhas.
 
 As legendas ainda não são salvas: exporte o SRT antes de fechar a página.
 
