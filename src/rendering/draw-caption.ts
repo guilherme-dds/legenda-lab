@@ -1,18 +1,17 @@
 import { canvasFont, type CaptionStyle } from '../core/caption-style';
-import { findCaptionAt } from '../core/captions';
+import { findVisibleCaptions, type VisibleCaption } from '../core/caption-flow';
 import type { Size } from '../core/frame';
 import type { Caption } from '../core/types';
-import { animateWord, spokenWordIndex, type WordLook } from '../core/word-animation';
-import { layoutCaption } from './layout-caption';
+import { animateWord, fadeAfterEnd, spokenWordIndex } from '../core/word-animation';
+import { layoutCaption, LINE_HEIGHT, placeBlock } from './layout-caption';
 
 type Context2D = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
 
-const STILL: WordLook = { opacity: 1, scale: 1 };
 /** Blur radii as fractions of the font size: a bright halo by the letters and a wide soft one. */
 const GLOW_RADII = [0.25, 1];
 
 /**
- * Draws the caption active at `time` over whatever is on the canvas. The preview and the export
+ * Draws the captions visible at `time` over whatever is on the canvas. The preview and the export
  * both call this, and every measure derives from the frame size, so they look the same.
  */
 export function drawCaption(
@@ -22,9 +21,18 @@ export function drawCaption(
   style: CaptionStyle,
   time: number,
 ): void {
-  const caption = findCaptionAt(captions, time);
-  if (!caption) return;
+  for (const visible of findVisibleCaptions(captions, time, style.animated)) {
+    drawVisible(ctx, frame, visible, style, time);
+  }
+}
 
+function drawVisible(
+  ctx: Context2D,
+  frame: Size,
+  { caption, until, lane, first }: VisibleCaption,
+  style: CaptionStyle,
+  time: number,
+): void {
   ctx.save();
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
@@ -32,11 +40,19 @@ export function drawCaption(
 
   const requestedSize = Math.min(frame.width, frame.height) * style.size;
   ctx.font = canvasFont(style.font, requestedSize);
-  const texts = caption.words.map(({ text }) => (style.uppercase ? text.toLocaleUpperCase() : text));
-  const { words, fontSize } = layoutCaption(texts, frame, {
-    fontSize: requestedSize,
+  const layout = ({ words }: Caption) =>
+    layoutCaption(
+      words.map(({ text }) => (style.uppercase ? text.toLocaleUpperCase() : text)),
+      frame.width,
+      { fontSize: requestedSize, measure: (text) => ctx.measureText(text).width },
+    );
+  const { words, fontSize, height } = layout(caption);
+  const top = placeBlock(frame.height, {
+    lane,
+    height,
+    firstHeight: first === caption ? height : layout(first).height,
     position: style.position,
-    measure: (text) => ctx.measureText(text).width,
+    lineHeight: requestedSize * LINE_HEIGHT,
   });
   ctx.font = canvasFont(style.font, fontSize);
   ctx.lineWidth = fontSize * style.outline;
@@ -69,11 +85,13 @@ export function drawCaption(
 
   for (const drawLayer of layers) {
     words.forEach(({ text, x, y }, index) => {
-      const { opacity, scale } = style.animated ? animateWord(caption, index, time) : STILL;
+      const { opacity, scale } = style.animated
+        ? animateWord(caption, index, time, until)
+        : fadeAfterEnd(caption, time, until);
       if (opacity <= 0) return;
       ctx.save();
       ctx.globalAlpha = opacity;
-      ctx.translate(x, y);
+      ctx.translate(x, top + y);
       ctx.scale(scale, scale);
       drawLayer(text, (index === spoken && style.highlightColor) || style.color);
       ctx.restore();

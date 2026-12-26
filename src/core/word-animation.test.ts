@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Caption } from './types';
-import { animateWord, spokenWordIndex } from './word-animation';
+import { animateWord, fadeAfterEnd, spokenWordIndex } from './word-animation';
 
 const caption = (starts: number[], end: number): Caption => ({
   id: 'c',
@@ -47,8 +47,22 @@ describe('animateWord', () => {
     [0, 1, 2].forEach((i) => expect(animateWord(tight, i, 1.2).opacity).toBeCloseTo(0));
   });
 
+  it('uses the extra time when the caption may outlast its end', () => {
+    const tight = caption([0, 0.5, 1], 1.2);
+    expect(animateWord(tight, 2, 1.2, 2).opacity).toBe(1);
+    expect(animateWord(tight, 2, 2, 2).opacity).toBeCloseTo(0);
+  });
+
   it('never returns invalid numbers when the last word has no room', () => {
     const { opacity, scale } = animateWord(caption([0, 1], 1), 1, 1);
     expect(Number.isFinite(opacity) && Number.isFinite(scale)).toBe(true);
+  });
+});
+
+describe('fadeAfterEnd', () => {
+  it('fades only past the end of the caption', () => {
+    expect(fadeAfterEnd(roomy, 4.9, 5.4).opacity).toBe(1);
+    expect(fadeAfterEnd(roomy, 5.2, 5.4).opacity).toBeCloseTo(0.5);
+    expect(fadeAfterEnd(roomy, 4.9, 5).opacity).toBe(1);
   });
 });

@@ -1,18 +1,17 @@
-import type { Size } from '../core/frame';
+import type { Lane } from '../core/caption-flow';
 
 export type PlacedWord = { text: string; x: number; y: number };
-export type CaptionLayout = { words: PlacedWord[]; fontSize: number };
+/** Word heights are measured from the top of the block. */
+export type CaptionLayout = { words: PlacedWord[]; fontSize: number; height: number };
 
 type Options = {
   fontSize: number;
-  /** Vertical centre of the block, from 0 to 1. */
-  position: number;
   /** Width of a text at the requested font size. */
   measure: (text: string) => number;
 };
 
 const MAX_LINE_WIDTH = 0.86;
-const LINE_HEIGHT = 1.2;
+export const LINE_HEIGHT = 1.2;
 const EDGE_MARGIN = 0.03;
 
 function wrap(widths: readonly number[], space: number, maxWidth: number): number[][] {
@@ -44,10 +43,14 @@ function wrapBalanced(widths: readonly number[], space: number, maxWidth: number
   return wrap(widths, space, high);
 }
 
-/** Gives every word its centre point. A word wider than the frame shrinks the whole caption. */
-export function layoutCaption(texts: readonly string[], frame: Size, options: Options): CaptionLayout {
-  if (texts.length === 0) return { words: [], fontSize: options.fontSize };
-  const maxWidth = frame.width * MAX_LINE_WIDTH;
+/** Gives every word its centre point, with lines centred on the frame. A word wider than the frame shrinks the whole caption. */
+export function layoutCaption(
+  texts: readonly string[],
+  frameWidth: number,
+  options: Options,
+): CaptionLayout {
+  if (texts.length === 0) return { words: [], fontSize: options.fontSize, height: 0 };
+  const maxWidth = frameWidth * MAX_LINE_WIDTH;
   const natural = texts.map(options.measure);
   const shrink = Math.min(1, maxWidth / Math.max(...natural));
   const fontSize = options.fontSize * shrink;
@@ -56,15 +59,12 @@ export function layoutCaption(texts: readonly string[], frame: Size, options: Op
 
   const lines = wrapBalanced(widths, space, maxWidth);
   const lineHeight = fontSize * LINE_HEIGHT;
-  const halfBlock = (lines.length * lineHeight) / 2;
-  const margin = frame.height * EDGE_MARGIN + halfBlock;
-  const centre = Math.max(margin, Math.min(frame.height * options.position, frame.height - margin));
 
   const words = lines.flatMap((line, lineIndex) => {
     const lineWidth =
       line.reduce((sum, index) => sum + (widths[index] ?? 0), 0) + space * (line.length - 1);
-    let x = (frame.width - lineWidth) / 2;
-    const y = centre - halfBlock + (lineIndex + 0.5) * lineHeight;
+    let x = (frameWidth - lineWidth) / 2;
+    const y = (lineIndex + 0.5) * lineHeight;
     return line.map((index) => {
       const width = widths[index] ?? 0;
       const placed = { text: texts[index] ?? '', x: x + width / 2, y };
@@ -72,5 +72,31 @@ export function layoutCaption(texts: readonly string[], frame: Size, options: Op
       return placed;
     });
   });
-  return { words, fontSize };
+  return { words, fontSize, height: lines.length * lineHeight };
+}
+
+type Placement = {
+  lane: Lane | null;
+  height: number;
+  /** Height of the first caption of the sequence, the one placed at `position`. */
+  firstHeight: number;
+  /** Vertical centre, from 0 to 1. */
+  position: number;
+  lineHeight: number;
+};
+
+/**
+ * Top of a caption block. In a quick sequence, every upper caption ends and every lower one
+ * begins at the same height, which leaves room for two lines on each side.
+ */
+export function placeBlock(frameHeight: number, placement: Placement): number {
+  const { lane, height, firstHeight, position, lineHeight } = placement;
+  const margin = frameHeight * EDGE_MARGIN;
+  const keepInside = (value: number, above: number, below: number) =>
+    Math.max(margin + above, Math.min(value, frameHeight - margin - below));
+
+  const centre = frameHeight * position;
+  if (!lane) return keepInside(centre - height / 2, 0, height);
+  const seam = keepInside(centre + firstHeight / 2, 2 * lineHeight, 2 * lineHeight);
+  return lane === 'upper' ? seam - height : seam;
 }
