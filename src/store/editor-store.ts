@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import { STYLE_PRESETS, type CaptionStyle, type StylePreset } from '../core/caption-style';
-import { findCaptionAt, groupWords } from '../core/captions';
+import { findCaptionAt, groupWords, removeFullStops } from '../core/captions';
 import {
   mergeWithNext,
   removeCaption,
@@ -147,7 +147,7 @@ export const useEditorStore = create<EditorState>()((set, get) => {
           signal,
           onProgress: report('Transcrevendo'),
         });
-        set({ captions: groupWords(words, video.duration) });
+        set({ captions: removeFullStops(groupWords(words, video.duration)) });
       }),
 
     cancelTask: () => controller?.abort(),
@@ -159,7 +159,7 @@ export const useEditorStore = create<EditorState>()((set, get) => {
           set({ message: { kind: 'error', text: 'Nenhuma legenda válida foi encontrada neste SRT.' } });
           return;
         }
-        set({ captions });
+        set({ captions: removeFullStops(captions) });
         if (skipped > 0) {
           const text =
             skipped === 1

@@ -61,6 +61,20 @@ export function groupWords(words: readonly Word[], duration = Infinity): Caption
   });
 }
 
+/**
+ * Drops the full stop of each sentence, which captions do not need. Ellipses, question and
+ * exclamation marks stay, and so do dots inside a word, as in "3.5".
+ */
+export function removeFullStops(captions: readonly Caption[]): Caption[] {
+  return captions.map((caption) => ({
+    ...caption,
+    words: caption.words.map((word) => {
+      const text = word.text.replace(/(?<=[^.])\.(?=["'”’»)]*$)/, '');
+      return { ...word, text };
+    }),
+  }));
+}
+
 export function captionText(caption: Caption): string {
   return caption.words.map((word) => word.text).join(' ');
 }
