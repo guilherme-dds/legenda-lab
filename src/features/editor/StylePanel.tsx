@@ -1,0 +1,175 @@
+import { useState } from 'react';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
+import { needsFraming, outputSize, type FrameFormat, type Framing } from '@/core/frame';
+import { findInstalledFonts } from '@/lib/installed-fonts';
+import { useEditorStore } from '@/store/editor-store';
+import { ColorField, Section, SliderField } from './controls';
+import { PresetPicker } from './PresetPicker';
+
+const FORMATS: FrameFormat[] = ['original', '9:16', '1:1', '16:9'];
+
+function FrameSection() {
+  const size = useEditorStore((state) => state.video?.size);
+  const framing = useEditorStore((state) => state.framing);
+  const updateFraming = useEditorStore((state) => state.updateFraming);
+  if (!size) return null;
+
+  const output = outputSize(size, framing.format);
+  const cropsSides = size.width / size.height > output.width / output.height;
+  return (
+    <Section title="Quadro">
+      <ToggleGroup
+        type="single"
+        variant="outline"
+        spacing={0}
+        aria-label="Formato do vídeo"
+        className="w-full"
+        value={framing.format}
+        onValueChange={(format) => {
+          if (format) updateFraming({ format: format as FrameFormat });
+        }}
+      >
+        {FORMATS.map((format) => (
+          <ToggleGroupItem key={format} value={format} className="flex-1">
+            {format === 'original' ? 'Original' : format}
+          </ToggleGroupItem>
+        ))}
+      </ToggleGroup>
+      {needsFraming(size, output) && (
+        <>
+          <ToggleGroup
+            type="single"
+            variant="outline"
+            spacing={0}
+            aria-label="Ajuste ao quadro"
+            className="w-full"
+            value={framing.mode}
+            onValueChange={(mode) => {
+              if (mode) updateFraming({ mode: mode as Framing['mode'] });
+            }}
+          >
+            <ToggleGroupItem value="fill" className="flex-1">
+              Preencher
+            </ToggleGroupItem>
+            <ToggleGroupItem value="fit" className="flex-1">
+              Encaixar
+            </ToggleGroupItem>
+          </ToggleGroup>
+          {framing.mode === 'fill' && (
+            <SliderField
+              label={cropsSides ? 'Corte lateral' : 'Corte vertical'}
+              value={framing.focus}
+              max={1}
+              onChange={(focus) => updateFraming({ focus })}
+            />
+          )}
+        </>
+      )}
+      <p className="text-xs text-muted-foreground tabular-nums">
+        MP4 em {output.width} × {output.height}
+      </p>
+    </Section>
+  );
+}
+
+function TextSection() {
+  const style = useEditorStore((state) => state.style);
+  const updateStyle = useEditorStore((state) => state.updateStyle);
+  const [installed] = useState(findInstalledFonts);
+  const missing = !installed.includes(style.font);
+
+  return (
+    <Section title="Texto">
+      <div className="grid grid-cols-[6.5rem_1fr] items-center gap-3 text-sm">
+        <label htmlFor="font" className="text-muted-foreground">
+          Fonte
+        </label>
+        <Select value={style.font} onValueChange={(font) => updateStyle({ font })}>
+          <SelectTrigger id="font" className="w-full">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {(missing ? [style.font, ...installed] : installed).map((font) => (
+              <SelectItem key={font} value={font}>
+                {font}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </div>
+      {missing && (
+        <p role="status" className="text-xs text-pretty text-destructive">
+          A fonte {style.font} não está instalada neste computador. Outra será usada no lugar.
+        </p>
+      )}
+      <SliderField
+        label="Tamanho"
+        value={style.size}
+        min={0.02}
+        max={0.2}
+        onChange={(size) => updateStyle({ size })}
+      />
+      <SliderField
+        label="Altura"
+        value={style.position}
+        max={1}
+        onChange={(position) => updateStyle({ position })}
+      />
+      <label className="grid grid-cols-[6.5rem_1fr] items-center gap-3 text-sm">
+        <span className="text-muted-foreground">Maiúsculas</span>
+        <input
+          type="checkbox"
+          checked={style.uppercase}
+          onChange={(event) => updateStyle({ uppercase: event.target.checked })}
+          className="size-4 accent-primary"
+        />
+      </label>
+      <ColorField label="Cor" value={style.color} onChange={(color) => updateStyle({ color })} />
+      {style.highlightColor !== null && (
+        <ColorField
+          label="Palavra falada"
+          value={style.highlightColor}
+          onChange={(highlightColor) => updateStyle({ highlightColor })}
+        />
+      )}
+      <SliderField
+        label="Contorno"
+        value={style.outline}
+        max={0.4}
+        onChange={(outline) => updateStyle({ outline })}
+      />
+      {style.outline > 0 && (
+        <ColorField
+          label="Cor do contorno"
+          value={style.outlineColor}
+          onChange={(outlineColor) => updateStyle({ outlineColor })}
+        />
+      )}
+      <SliderField
+        label="Brilho"
+        value={style.glow}
+        max={1}
+        onChange={(glow) => updateStyle({ glow })}
+      />
+    </Section>
+  );
+}
+
+export function StylePanel() {
+  return (
+    <>
+      <FrameSection />
+      <Section title="Estilo">
+        <PresetPicker />
+      </Section>
+      <TextSection />
+    </>
+  );
+}

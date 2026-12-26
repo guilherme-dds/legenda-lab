@@ -1,50 +1,14 @@
 import { FilmIcon } from 'lucide-react';
-import { useEffect, type RefObject } from 'react';
+import type { RefObject } from 'react';
 import { useEditorStore } from '@/store/editor-store';
 import { FileButton } from './FileButton';
 import { VIDEO_ACCEPT } from './open-file';
-
-/** Follows the playhead on every frame; `timeupdate` alone fires only about 4 times a second. */
-function usePlayhead(videoRef: RefObject<HTMLVideoElement | null>, url: string | undefined) {
-  const setPlayhead = useEditorStore((state) => state.setPlayhead);
-  const captions = useEditorStore((state) => state.captions);
-
-  useEffect(() => {
-    const video = videoRef.current;
-    if (!video) return;
-    let frame = 0;
-    const update = () => setPlayhead(video.currentTime);
-    const loop = () => {
-      update();
-      frame = requestAnimationFrame(loop);
-    };
-    const start = () => {
-      cancelAnimationFrame(frame);
-      loop();
-    };
-    const stop = () => {
-      cancelAnimationFrame(frame);
-      update();
-    };
-    video.addEventListener('play', start);
-    video.addEventListener('pause', stop);
-    video.addEventListener('seeking', update);
-    if (video.paused) update();
-    else start();
-    return () => {
-      cancelAnimationFrame(frame);
-      video.removeEventListener('play', start);
-      video.removeEventListener('pause', stop);
-      video.removeEventListener('seeking', update);
-    };
-  }, [videoRef, url, captions, setPlayhead]);
-}
+import { Transport } from './Transport';
+import { VideoPreview } from './VideoPreview';
 
 export function VideoStage({ videoRef }: { videoRef: RefObject<HTMLVideoElement | null> }) {
   const video = useEditorStore((state) => state.video);
   const busy = useEditorStore((state) => state.task !== null);
-  const setMessage = useEditorStore((state) => state.setMessage);
-  usePlayhead(videoRef, video?.url);
 
   if (!video) {
     return (
@@ -64,17 +28,12 @@ export function VideoStage({ videoRef }: { videoRef: RefObject<HTMLVideoElement 
   }
 
   return (
-    <section className="grid min-h-0 min-w-0 flex-1 grid-cols-[minmax(0,1fr)] grid-rows-[minmax(0,1fr)] place-items-center bg-screen p-4">
-      <video
-        key={video.url}
-        ref={videoRef}
-        src={video.url}
-        controls
-        className="max-h-full max-w-full rounded-sm"
-        onError={() =>
-          setMessage({ kind: 'error', text: 'O navegador não conseguiu reproduzir este vídeo.' })
-        }
-      />
+    // The key resets the player and its controls when another video is opened.
+    <section key={video.url} className="flex min-w-0 flex-1 flex-col">
+      <div className="min-h-0 flex-1 bg-screen p-4">
+        <VideoPreview video={video} videoRef={videoRef} />
+      </div>
+      <Transport videoRef={videoRef} duration={video.duration} />
     </section>
   );
 }

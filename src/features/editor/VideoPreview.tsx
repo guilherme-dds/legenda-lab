@@ -1,0 +1,71 @@
+import { useCallback, useMemo, useRef, type RefObject } from 'react';
+import { outputSize, placeSource } from '@/core/frame';
+import { drawCaption } from '@/rendering/draw-caption';
+import { useEditorStore, type LoadedVideo } from '@/store/editor-store';
+import { useVideoClock } from './use-video-clock';
+
+type Props = { video: LoadedVideo; videoRef: RefObject<HTMLVideoElement | null> };
+
+const percent = (part: number, whole: number) => `${(part / whole) * 100}%`;
+
+/** The framed video with a canvas on top, which has the size of the exported file. */
+export function VideoPreview({ video, videoRef }: Props) {
+  const captions = useEditorStore((state) => state.captions);
+  const style = useEditorStore((state) => state.style);
+  const framing = useEditorStore((state) => state.framing);
+  const { setPlayhead, setMessage } = useEditorStore.getState();
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+
+  const frame = useMemo(() => outputSize(video.size, framing.format), [video.size, framing.format]);
+  const picture = placeSource(video.size, frame, framing);
+
+  const drawAt = useCallback(
+    (time: number) => {
+      setPlayhead(time);
+      const ctx = canvasRef.current?.getContext('2d');
+      if (!ctx) return;
+      ctx.clearRect(0, 0, frame.width, frame.height);
+      drawCaption(ctx, frame, captions, style, time);
+    },
+    [setPlayhead, frame, captions, style],
+  );
+  useVideoClock(videoRef, drawAt);
+
+  return (
+    <div className="grid size-full place-items-center [container-type:size]">
+      <div
+        className="relative overflow-hidden rounded-sm bg-black"
+        style={{
+          width: `min(100cqw, 100cqh * ${frame.width / frame.height})`,
+          aspectRatio: `${frame.width} / ${frame.height}`,
+        }}
+      >
+        <video
+          ref={videoRef}
+          src={video.url}
+          className="absolute max-w-none"
+          style={{
+            left: percent(picture.x, frame.width),
+            top: percent(picture.y, frame.height),
+            width: percent(picture.width, frame.width),
+            height: percent(picture.height, frame.height),
+          }}
+          onClick={(event) => {
+            const element = event.currentTarget;
+            if (element.paused) void element.play();
+            else element.pause();
+          }}
+          onError={() =>
+            setMessage({ kind: 'error', text: 'O navegador não conseguiu reproduzir este vídeo.' })
+          }
+        />
+        <canvas
+          ref={canvasRef}
+          width={frame.width}
+          height={frame.height}
+          className="pointer-events-none absolute inset-0 size-full"
+        />
+      </div>
+    </div>
+  );
+}

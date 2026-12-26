@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useRef } from 'react';
 import { useEditorStore } from '@/store/editor-store';
-import { CaptionPanel } from './CaptionPanel';
 import { DropArea } from './DropArea';
 import { EditorHeader } from './EditorHeader';
 import { Messages } from './Messages';
+import { SidePanel } from './SidePanel';
 import { VideoStage } from './VideoStage';
 
 /** Work is not saved yet, so leaving the page with captions asks for confirmation. */
@@ -30,7 +30,7 @@ export function EditorPage() {
       <Messages />
       <main className="flex min-h-0 flex-1">
         <VideoStage videoRef={videoRef} />
-        <CaptionPanel onSeek={seek} />
+        <SidePanel onSeek={seek} />
       </main>
     </DropArea>
   );

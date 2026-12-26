@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { STYLE_PRESETS, type CaptionStyle, type StylePreset } from '../core/caption-style';
 import { findCaptionAt, groupWords } from '../core/captions';
 import {
   mergeWithNext,
@@ -7,16 +8,19 @@ import {
   setCaptionTimes,
   splitCaption,
 } from '../core/edit-captions';
+import { DEFAULT_FRAMING, type Framing } from '../core/frame';
 import { formatSrt, parseSrt } from '../core/srt';
 import type { Caption } from '../core/types';
+import { spokenWordIndex } from '../core/word-animation';
+import { exportVideo } from '../export/export-video';
 import { describeError, isAbort } from '../lib/error-messages';
-import { downloadText, readTextFile } from '../lib/text-files';
+import { downloadFile, readTextFile } from '../lib/files';
 import { extractAudio } from '../media/extract-audio';
 import { inspectVideo, type VideoInfo } from '../media/inspect-video';
 import { WhisperTranscriber } from '../transcription/whisper-transcriber';
 
 export type Language = 'pt' | 'en';
-type LoadedVideo = VideoInfo & { file: File; url: string };
+export type LoadedVideo = VideoInfo & { file: File; url: string };
 type Message = { kind: 'error' | 'info'; text: string };
 /** `progress` goes from 0 to 1 and is null while it cannot be measured. */
 type Task = { label: string; progress: number | null };
@@ -24,6 +28,8 @@ type Task = { label: string; progress: number | null };
 type EditorState = {
   video: LoadedVideo | null;
   captions: Caption[];
+  style: CaptionStyle;
+  framing: Framing;
   language: Language;
   task: Task | null;
   message: Message | null;
@@ -36,9 +42,13 @@ type EditorState = {
   cancelTask: () => void;
   importSrt: (file: File) => Promise<void>;
   exportSrt: () => void;
+  exportMp4: () => Promise<void>;
 
   setLanguage: (language: Language) => void;
   setMessage: (message: Message | null) => void;
+  applyPreset: (preset: StylePreset) => void;
+  updateStyle: (change: Partial<CaptionStyle>) => void;
+  updateFraming: (change: Partial<Framing>) => void;
   setPlayhead: (time: number) => void;
 
   setText: (id: string, text: string) => void;
@@ -61,7 +71,7 @@ export const useEditorStore = create<EditorState>()((set, get) => {
       await work(current.signal);
     } catch (error) {
       if (isAbort(error)) {
-        set({ message: { kind: 'info', text: 'Transcrição cancelada.' } });
+        set({ message: { kind: 'info', text: 'Operação cancelada.' } });
       } else {
         console.error(error);
         set({ message: { kind: 'error', text: describeError(error) } });
@@ -72,12 +82,16 @@ export const useEditorStore = create<EditorState>()((set, get) => {
     }
   }
 
+  const baseName = () => get().video?.file.name.replace(/\.[^.]+$/, '') ?? 'legendas';
+
   const edit = (change: (captions: Caption[]) => Caption[]) =>
     set((state) => ({ captions: change(state.captions) }));
 
   return {
     video: null,
     captions: [],
+    style: STYLE_PRESETS.classic,
+    framing: DEFAULT_FRAMING,
     language: 'pt',
     task: null,
     message: null,
@@ -147,17 +161,35 @@ export const useEditorStore = create<EditorState>()((set, get) => {
       }),
 
     exportSrt: () => {
-      const { video, captions } = get();
-      const name = video?.file.name.replace(/\.[^.]+$/, '') ?? 'legendas';
-      downloadText(`${name}.srt`, formatSrt(captions));
+      const srt = new Blob([formatSrt(get().captions)], { type: 'text/plain;charset=utf-8' });
+      downloadFile(`${baseName()}.srt`, srt);
     },
+
+    exportMp4: () =>
+      runTask('Exportando MP4', async (signal) => {
+        const { video, captions, style, framing } = get();
+        if (!video) return;
+        const result = await exportVideo(
+          { file: video.file, captions, style, framing },
+          { signal, onProgress: (progress) => set({ task: { label: 'Exportando MP4', progress } }) },
+        );
+        downloadFile(`${baseName()}-legendado.mp4`, result.video);
+        const text =
+          result.audio === 'transcoded'
+            ? 'MP4 exportado. O áudio precisou ser convertido.'
+            : 'MP4 exportado.';
+        set({ message: { kind: 'info', text } });
+      }),
 
     setLanguage: (language) => set({ language }),
     setMessage: (message) => set({ message }),
+    applyPreset: (preset) => set({ style: STYLE_PRESETS[preset] }),
+    updateStyle: (change) => set((state) => ({ style: { ...state.style, ...change } })),
+    updateFraming: (change) => set((state) => ({ framing: { ...state.framing, ...change } })),
 
     setPlayhead: (time) => {
       const caption = findCaptionAt(get().captions, time);
-      const word = caption?.words.findLast((candidate) => candidate.start <= time);
+      const word = caption?.words[spokenWordIndex(caption, time)];
       const activeCaptionId = caption?.id ?? null;
       const activeWordId = word?.id ?? null;
       const state = get();
