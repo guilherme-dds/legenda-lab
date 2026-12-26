@@ -4,12 +4,14 @@
 
 Editor de legendas para vídeos curtos que roda 100% no navegador. Ele transcreve a fala, deixa você corrigir o texto e exporta o vídeo com a legenda animada. **O vídeo nunca sai do computador**: não há servidor, conta nem API paga.
 
-![Editor com o vídeo no centro e a lista de legendas à direita](docs/imagens/editor.png)
+![Editor com o vídeo no centro, a lista de legendas à direita e a linha do tempo embaixo](docs/imagens/editor.png)
 
 ## O que ele faz
 
 - Transcreve em português ou inglês, com o tempo de cada palavra.
 - Edita texto e tempo, divide, junta e exclui legendas.
+- Mostra a forma de onda numa linha do tempo com zoom, onde as legendas são arrastadas, esticadas e cortadas.
+- Desfaz e refaz qualquer edição, com atalhos de teclado (tecle `?` para ver a lista).
 - Importa e exporta SRT.
 - Muda o quadro para 9:16, 1:1 ou 16:9, cortando ou encaixando o vídeo.
 - Oferece quatro estilos ajustáveis, incluindo palavra destacada e animação com brilho.
@@ -32,12 +34,12 @@ As legendas ainda não são salvas: exporte o SRT antes de fechar a página.
 
 ## Tecnologias
 
-| Parte       | Ferramentas                                               |
-| ----------- | --------------------------------------------------------- |
-| Interface   | React, TypeScript, Vite, Tailwind CSS, shadcn/ui, Zustand |
-| Transcrição | Whisper com Transformers.js, em WebGPU ou WebAssembly     |
-| Vídeo       | Mediabunny (WebCodecs), Canvas 2D e OffscreenCanvas       |
-| Qualidade   | Vitest, ESLint, Prettier e GitHub Actions                 |
+| Parte       | Ferramentas                                                        |
+| ----------- | ------------------------------------------------------------------ |
+| Interface   | React, TypeScript, Vite, Tailwind CSS, shadcn/ui, Zustand, zundo   |
+| Transcrição | Whisper com Transformers.js, em WebGPU ou WebAssembly              |
+| Vídeo       | Mediabunny (WebCodecs), Canvas 2D, OffscreenCanvas e wavesurfer.js |
+| Qualidade   | Vitest, ESLint, Prettier e GitHub Actions                          |
 
 ## Como funciona
 
@@ -72,6 +74,8 @@ flowchart LR
 - **A animação depende só do tempo.** [`animateWord`](src/core/word-animation.ts) não usa o quadro anterior, então pular para qualquer ponto do vídeo mostra o resultado certo.
 - **Cada tarefa pesada tem seu próprio worker.** Ele é encerrado no fim, o que libera a memória da GPU e torna o cancelamento imediato.
 - **O áudio é cortado nas pausas antes de transcrever.** As janelas sobrepostas da biblioteca geravam tempos fora de ordem. O raciocínio e as medições estão no [relatório de viabilidade](docs/viabilidade.md).
+- **A linha do tempo só desenha o que está na tela.** Com 500 legendas num vídeo de 25 minutos, ela tem 12 blocos na página. A forma de onda usa um [resumo do áudio](src/core/peaks.ts) feito em um worker, sem guardar o som na memória.
+- **O histórico guarda referências, não cópias.** As edições nunca alteram o objeto antigo, então cada passo reaproveita as legendas que não mudaram. Um arraste inteiro conta como [um passo só](src/store/history.ts).
 - **Corrigir uma palavra não perde a sincronia.** Se o número de palavras não muda, cada uma mantém o próprio tempo.
 
 ## Fontes
@@ -99,7 +103,7 @@ O GitHub Actions roda as mesmas verificações a cada envio.
 
 - [x] **v0.1:** transcrição, edição e SRT
 - [x] **v0.2:** prévia, estilos e exportação em MP4
-- [ ] **v0.3:** linha do tempo com forma de onda, desfazer e atalhos
+- [x] **v0.3:** linha do tempo com forma de onda, desfazer e atalhos
 - [ ] **v1.0:** projetos salvos, acessibilidade e testes de ponta a ponta
 
 ## Licença
