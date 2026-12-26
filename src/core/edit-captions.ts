@@ -1,5 +1,5 @@
 import { spreadWords, toTexts } from './spread-words';
-import type { Caption } from './types';
+import type { Caption, Word } from './types';
 
 export const MIN_CAPTION_DURATION = 0.1;
 
@@ -9,20 +9,29 @@ function replaceCaption(
   captions: readonly Caption[],
   id: string,
   replace: (caption: Caption, index: number) => Caption[],
-): Caption[] {
-  return captions.flatMap((caption, index) =>
-    caption.id === id ? replace(caption, index) : [caption],
-  );
+): readonly Caption[] {
+  const index = captions.findIndex((caption) => caption.id === id);
+  const current = captions[index];
+  if (!current) return captions;
+  const replaced = replace(current, index);
+  // The same array means nothing changed, which keeps empty steps out of the undo history.
+  if (replaced.length === 1 && replaced[0] === current) return captions;
+  return [...captions.slice(0, index), ...replaced, ...captions.slice(index + 1)];
 }
 
 /**
  * With the same number of words, each keeps its time, so fixing a typo never breaks the sync.
  * Otherwise the spoken range is shared again between the new words. Blank text is ignored.
  */
-export function setCaptionText(captions: readonly Caption[], id: string, text: string): Caption[] {
+export function setCaptionText(
+  captions: readonly Caption[],
+  id: string,
+  text: string,
+): readonly Caption[] {
   const texts = toTexts(text);
   return replaceCaption(captions, id, (caption) => {
-    if (texts.length === 0) return [caption];
+    const unchanged = texts.join(' ') === caption.words.map((word) => word.text).join(' ');
+    if (texts.length === 0 || unchanged) return [caption];
     if (texts.length === caption.words.length) {
       const words = caption.words.map((word, index) => ({
         ...word,
@@ -36,15 +45,19 @@ export function setCaptionText(captions: readonly Caption[], id: string, text: s
   });
 }
 
-/** Moves the limits of a caption, never over its neighbours. Words are fitted inside. */
+/**
+ * Moves the limits of a caption, never over its neighbours or past the end of the video. Words
+ * are fitted inside.
+ */
 export function setCaptionTimes(
   captions: readonly Caption[],
   id: string,
   times: { start?: number; end?: number },
-): Caption[] {
+  duration = Infinity,
+): readonly Caption[] {
   return replaceCaption(captions, id, (caption, index) => {
     const min = captions[index - 1]?.end ?? 0;
-    const max = captions[index + 1]?.start ?? Infinity;
+    const max = captions[index + 1]?.start ?? Math.max(duration, caption.end);
     const latestStart = (times.end === undefined ? caption.end : max) - MIN_CAPTION_DURATION;
     // Neighbours win over the minimum duration when there is no room for both.
     const start = Math.max(min, Math.min(times.start ?? caption.start, latestStart));
@@ -67,12 +80,65 @@ export function setCaptionTimes(
   });
 }
 
+/** Moves a whole caption with its words, stopping at the neighbours and at the end of the video. */
+export function moveCaption(
+  captions: readonly Caption[],
+  id: string,
+  start: number,
+  duration = Infinity,
+): readonly Caption[] {
+  return replaceCaption(captions, id, (caption, index) => {
+    const min = captions[index - 1]?.end ?? 0;
+    const limit = captions[index + 1]?.start ?? Math.max(duration, caption.end);
+    const max = limit - (caption.end - caption.start);
+    const shift = Math.max(min, Math.min(start, max)) - caption.start;
+    if (shift === 0) return [caption];
+    const words = caption.words.map((word) => ({
+      ...word,
+      start: word.start + shift,
+      end: word.end + shift,
+    }));
+    return [{ ...caption, words, start: caption.start + shift, end: caption.end + shift }];
+  });
+}
+
+/**
+ * Cuts the caption at `time` in two. Each word goes to the side where most of it is, and nothing
+ * changes when one side would have no words or be too short.
+ */
+export function cutCaptions(captions: readonly Caption[], time: number): readonly Caption[] {
+  const target = captions.find((caption) => time > caption.start && time < caption.end);
+  if (!target) return captions;
+  return replaceCaption(captions, target.id, (caption) => {
+    const isLeft = (word: Word) => (word.start + word.end) / 2 < time;
+    const left = caption.words.filter(isLeft);
+    const right = caption.words.filter((word) => !isLeft(word));
+    const shortest = Math.min(time - caption.start, caption.end - time);
+    if (left.length === 0 || right.length === 0 || shortest < MIN_CAPTION_DURATION) {
+      return [caption];
+    }
+    return [
+      {
+        ...caption,
+        words: left.map((word) => ({ ...word, end: Math.min(word.end, time) })),
+        end: time,
+      },
+      {
+        id: crypto.randomUUID(),
+        words: right.map((word) => ({ ...word, start: Math.max(word.start, time) })),
+        start: time,
+        end: caption.end,
+      },
+    ];
+  });
+}
+
 /** Splits before the word at `wordIndex`; an index out of range leaves everything as it is. */
 export function splitCaption(
   captions: readonly Caption[],
   id: string,
   wordIndex: number,
-): Caption[] {
+): readonly Caption[] {
   return replaceCaption(captions, id, (caption) => {
     const left = caption.words.slice(0, wordIndex);
     const right = caption.words.slice(wordIndex);
@@ -86,15 +152,15 @@ export function splitCaption(
 }
 
 /** Joins a caption with the one after it; the last caption has nothing to join. */
-export function mergeWithNext(captions: readonly Caption[], id: string): Caption[] {
+export function mergeWithNext(captions: readonly Caption[], id: string): readonly Caption[] {
   const index = captions.findIndex((caption) => caption.id === id);
   const current = captions[index];
   const next = captions[index + 1];
-  if (!current || !next) return [...captions];
+  if (!current || !next) return captions;
   const merged = { ...current, words: [...current.words, ...next.words], end: next.end };
   return [...captions.slice(0, index), merged, ...captions.slice(index + 2)];
 }
 
-export function removeCaption(captions: readonly Caption[], id: string): Caption[] {
+export function removeCaption(captions: readonly Caption[], id: string): readonly Caption[] {
   return captions.filter((caption) => caption.id !== id);
 }

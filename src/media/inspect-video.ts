@@ -5,7 +5,10 @@ import { openInput } from './open-input';
 /** The exported file is built in memory, and browsers cap a single buffer near 2 GB. */
 const MAX_FILE_BYTES = 2 * 1024 ** 3;
 
-export type VideoInfo = { duration: number; size: Size; hasAudio: boolean };
+export type VideoInfo = { duration: number; size: Size; frameRate: number; hasAudio: boolean };
+
+/** Enough packets to estimate the frame rate without reading the whole file. */
+const FRAME_RATE_SAMPLE = 60;
 
 /** Checks that a file can be edited, so problems show up when it is opened. */
 export async function inspectVideo(file: File): Promise<VideoInfo> {
@@ -17,9 +20,11 @@ export async function inspectVideo(file: File): Promise<VideoInfo> {
     throw new AppError('unsupported-format', `Cannot decode codec ${await video.getCodec()}`);
   }
   const audio = await input.getPrimaryAudioTrack();
+  const { averagePacketRate } = await video.computePacketStats(FRAME_RATE_SAMPLE);
   return {
     duration: await input.computeDuration(),
     size: { width: await video.getDisplayWidth(), height: await video.getDisplayHeight() },
+    frameRate: averagePacketRate || 30,
     hasAudio: audio !== null,
   };
 }

@@ -18,3 +18,9 @@ export function parseTime(text: string): number | null {
   if (hours !== undefined && Number(minutes) >= 60) return null;
   return Number(hours ?? 0) * 3600 + Number(minutes ?? 0) * 60 + seconds;
 }
+
+/** Time inside the frame that is `steps` away, a little after its start to survive rounding. */
+export function stepFrames(time: number, frameRate: number, steps: number): number {
+  const frame = Math.floor(time * frameRate + 0.01);
+  return Math.max(0, (frame + steps + 0.05) / frameRate);
+}

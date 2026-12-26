@@ -1,8 +1,11 @@
-import { create } from 'zustand';
+import { temporal } from 'zundo';
+import { create, type StateCreator } from 'zustand';
 import { STYLE_PRESETS, type CaptionStyle, type StylePreset } from '@/core/caption-style';
 import { findCaptionAt, groupWords, cleanPunctuation } from '@/core/captions';
 import {
+  cutCaptions,
   mergeWithNext,
+  moveCaption,
   removeCaption,
   setCaptionText,
   setCaptionTimes,
@@ -17,10 +20,12 @@ import { describeError, isAbort } from '@/lib/error-messages';
 import { downloadFile, readTextFile } from '@/lib/files';
 import { loadLocalFonts } from '@/lib/local-fonts';
 import { extractAudio } from '@/media/extract-audio';
-import { inspectVideo, type VideoInfo } from '@/media/inspect-video';
+import { extractPeaks } from '@/media/extract-peaks';
+import type { VideoInfo } from '@/media/inspect-video';
 import { registerFont, type FontFile } from '@/rendering/register-font';
 import { loadFontFiles, saveFontFile } from '@/storage/font-files';
 import { WhisperTranscriber } from '@/transcription/whisper-transcriber';
+import { gestureCaptions, historyOptions, isGestureActive } from './history';
 
 export type Language = 'pt' | 'en';
 export type LoadedVideo = VideoInfo & { file: File; url: string };
@@ -30,7 +35,9 @@ type Task = { label: string; progress: number | null };
 
 type EditorState = {
   video: LoadedVideo | null;
-  captions: Caption[];
+  /** Loudness over time for the waveform; null while it loads or without audio. */
+  peaks: Float32Array<ArrayBuffer> | null;
+  captions: readonly Caption[];
   style: CaptionStyle;
   framing: Framing;
   /** Fonts loaded from files; installed ones may be hidden by the browser. */
@@ -41,6 +48,7 @@ type EditorState = {
   /** Caption and word at the playhead. Kept as ids so rows only render when they change. */
   activeCaptionId: string | null;
   activeWordId: string | null;
+  selectedCaptionId: string | null;
 
   openVideo: (file: File) => Promise<void>;
   transcribe: () => Promise<void>;
@@ -58,16 +66,22 @@ type EditorState = {
   updateStyle: (change: Partial<CaptionStyle>) => void;
   updateFraming: (change: Partial<Framing>) => void;
   setPlayhead: (time: number) => void;
+  select: (id: string | null) => void;
+  undo: () => void;
+  redo: () => void;
 
   setText: (id: string, text: string) => void;
   setTimes: (id: string, times: { start?: number; end?: number }) => void;
+  move: (id: string, start: number) => void;
+  cutAt: (time: number) => void;
   split: (id: string, wordIndex: number) => void;
   merge: (id: string) => void;
   remove: (id: string) => void;
 };
 
-export const useEditorStore = create<EditorState>()((set, get) => {
+const createEditor: StateCreator<EditorState, [['temporal', unknown]]> = (set, get) => {
   let controller: AbortController | null = null;
+  let peaksController: AbortController | null = null;
 
   /** Runs one cancellable task at a time and turns failures into messages. */
   async function runTask(label: string, work: (signal: AbortSignal) => Promise<void>) {
@@ -92,11 +106,27 @@ export const useEditorStore = create<EditorState>()((set, get) => {
 
   const baseName = () => get().video?.file.name.replace(/\.[^.]+$/, '') ?? 'legendas';
 
-  const edit = (change: (captions: Caption[]) => Caption[]) =>
-    set((state) => ({ captions: change(state.captions) }));
+  const edit = (change: (captions: readonly Caption[]) => readonly Caption[]) => {
+    if (get().task) return;
+    const captions = change(gestureCaptions() ?? get().captions);
+    if (captions !== get().captions) set({ captions });
+  };
+
+  /** Runs in the background, because the waveform is a help and the editor works without it. */
+  async function loadPeaks(file: File) {
+    peaksController?.abort();
+    const current = new AbortController();
+    peaksController = current;
+    try {
+      set({ peaks: await extractPeaks(file, current.signal) });
+    } catch (error) {
+      if (!isAbort(error)) console.error(error);
+    }
+  }
 
   return {
     video: null,
+    peaks: null,
     captions: [],
     style: STYLE_PRESETS.classic,
     framing: DEFAULT_FRAMING,
@@ -106,18 +136,26 @@ export const useEditorStore = create<EditorState>()((set, get) => {
     message: null,
     activeCaptionId: null,
     activeWordId: null,
+    selectedCaptionId: null,
 
     openVideo: (file) =>
       runTask('Abrindo vídeo', async () => {
+        // Loaded on demand, because the video library is a large part of the code.
+        const { inspectVideo } = await import('@/media/inspect-video');
         const info = await inspectVideo(file);
         const previous = get().video;
         if (previous) URL.revokeObjectURL(previous.url);
         set({
           video: { ...info, file, url: URL.createObjectURL(file) },
+          peaks: null,
           captions: [],
           activeCaptionId: null,
           activeWordId: null,
+          selectedCaptionId: null,
         });
+        useEditorStore.temporal.getState().clear();
+        peaksController?.abort();
+        if (info.hasAudio) void loadPeaks(file);
       }),
 
     transcribe: () =>
@@ -244,10 +282,36 @@ export const useEditorStore = create<EditorState>()((set, get) => {
       }
     },
 
+    select: (id) => {
+      if (get().selectedCaptionId !== id) set({ selectedCaptionId: id });
+    },
+    undo: () => {
+      if (!get().task && !isGestureActive()) useEditorStore.temporal.getState().undo();
+    },
+    redo: () => {
+      if (!get().task && !isGestureActive()) useEditorStore.temporal.getState().redo();
+    },
+
     setText: (id, text) => edit((captions) => setCaptionText(captions, id, text)),
-    setTimes: (id, times) => edit((captions) => setCaptionTimes(captions, id, times)),
+    setTimes: (id, times) =>
+      edit((captions) => setCaptionTimes(captions, id, times, get().video?.duration)),
+    move: (id, start) =>
+      edit((captions) => moveCaption(captions, id, start, get().video?.duration)),
+    cutAt: (time) => edit((captions) => cutCaptions(captions, time)),
     split: (id, wordIndex) => edit((captions) => splitCaption(captions, id, wordIndex)),
     merge: (id) => edit((captions) => mergeWithNext(captions, id)),
-    remove: (id) => edit((captions) => removeCaption(captions, id)),
+    remove: (id) => {
+      const { captions, selectedCaptionId, select } = get();
+      const index = captions.findIndex((caption) => caption.id === id);
+      edit((current) => removeCaption(current, id));
+      // The selection moves on, so several captions can be deleted in a row.
+      if (selectedCaptionId === id && get().captions !== captions) {
+        select((get().captions[index] ?? get().captions.at(-1))?.id ?? null);
+      }
+    },
   };
-});
+};
+
+export const useEditorStore = create<EditorState>()(
+  temporal(createEditor, historyOptions<EditorState>()),
+);

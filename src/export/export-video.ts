@@ -6,7 +6,7 @@ import { runWorkerTask } from '@/workers/run-worker-task';
 
 export type ExportRequest = {
   file: Blob;
-  captions: Caption[];
+  captions: readonly Caption[];
   style: CaptionStyle;
   framing: Framing;
   /** Set when the style uses a font loaded from a file instead of an installed one. */

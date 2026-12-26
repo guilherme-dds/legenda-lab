@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatTime, parseTime } from './time';
+import { formatTime, parseTime, stepFrames } from './time';
 
 describe('formatTime', () => {
   it.each([
@@ -27,5 +27,20 @@ describe('parseTime', () => {
 
   it.each(['', 'abc', '-1', '1:75', '1:60:00', '1:', '1.2.3'])('rejects "%s"', (text) => {
     expect(parseTime(text)).toBeNull();
+  });
+});
+
+describe('stepFrames', () => {
+  it('visits every frame once in both directions', () => {
+    const frameOf = (time: number) => Math.floor(time * 29.97);
+    let time = 0;
+    for (let frame = 1; frame <= 300; frame++) {
+      time = stepFrames(time, 29.97, 1);
+      expect(frameOf(time)).toBe(frame);
+    }
+    for (let frame = 299; frame >= 0; frame--) {
+      time = stepFrames(time, 29.97, -1);
+      expect(frameOf(time)).toBe(frame);
+    }
   });
 });
