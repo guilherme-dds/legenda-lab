@@ -11,9 +11,9 @@ import { formatTime } from '@/core/time';
 import { rulerTimes } from '@/core/timeline';
 import { useEditorStore, type LoadedVideo } from '@/store/editor-store';
 import { useVideoClock } from '@/features/editor/use-video-clock';
-import { CaptionBlocks } from './CaptionBlocks';
 import { Toolbar } from './Toolbar';
 import { Waveform } from './Waveform';
+import { WordBlocks } from './WordBlocks';
 
 const DEFAULT_ZOOM = 80;
 const MAX_ZOOM = 320;
@@ -132,11 +132,11 @@ export function Timeline({ video, videoRef, onSeek, onShowShortcuts }: Props) {
       />
       <div
         ref={scrollerRef}
-        className="h-26 overflow-x-scroll overflow-y-hidden bg-screen [scrollbar-width:thin]"
+        className="overflow-x-scroll overflow-y-hidden bg-screen [scrollbar-width:thin]"
         onScroll={(event) => setScreen(Math.floor(event.currentTarget.scrollLeft / width))}
       >
         <div
-          className="relative flex h-full flex-col overflow-x-clip"
+          className="relative overflow-x-clip"
           style={{ width: duration * pixelsPerSecond }}
           onPointerDown={(event) => {
             if (event.button !== 0) return;
@@ -156,7 +156,7 @@ export function Timeline({ video, videoRef, onSeek, onShowShortcuts }: Props) {
             aria-valuemin={0}
             aria-valuemax={Math.floor(duration)}
             aria-valuenow={0}
-            className="relative h-6 shrink-0 cursor-pointer text-[0.6875rem] text-muted-foreground tabular-nums outline-none select-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+            className="relative h-6 cursor-pointer text-[0.6875rem] text-muted-foreground tabular-nums outline-none select-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
           >
             {width > 0 &&
               rulerTimes(from, to, pixelsPerSecond).map((time) => (
@@ -169,8 +169,15 @@ export function Timeline({ video, videoRef, onSeek, onShowShortcuts }: Props) {
                 </span>
               ))}
           </div>
-          <div className="relative mb-1.5 min-h-0 flex-1">
-            <div className="sticky left-0 h-full" style={{ width }}>
+          <WordBlocks
+            from={from}
+            to={to}
+            pixelsPerSecond={pixelsPerSecond}
+            videoRef={videoRef}
+            onSeek={onSeek}
+          />
+          {video.hasAudio && (
+            <div className="sticky left-0 my-1 h-9" style={{ width }}>
               {peaks && width > 0 && (
                 <Waveform
                   peaks={peaks}
@@ -180,14 +187,7 @@ export function Timeline({ video, videoRef, onSeek, onShowShortcuts }: Props) {
                 />
               )}
             </div>
-            <CaptionBlocks
-              from={from}
-              to={to}
-              pixelsPerSecond={pixelsPerSecond}
-              videoRef={videoRef}
-              onSeek={onSeek}
-            />
-          </div>
+          )}
           <div
             ref={playheadRef}
             className="pointer-events-none absolute inset-y-0 left-0 z-20 w-px bg-foreground will-change-transform before:absolute before:-left-1 before:size-2 before:rounded-b-full before:bg-foreground"

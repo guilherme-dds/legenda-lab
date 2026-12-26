@@ -1,0 +1,110 @@
+import { describe, expect, it } from 'vitest';
+import { captionUntil, findVisibleCaptions } from './caption-flow';
+import { moveWord, removeWord, setWordTimes } from './edit-words';
+import type { Caption } from './types';
+import { animateWord, wordExit } from './word-animation';
+
+const caption = (id: string, starts: number[], end: number): Caption => ({
+  id,
+  start: starts[0] ?? 0,
+  end,
+  words: starts.map((start, i) => ({ id: `${id}${i}`, text: 'a', start, end: start + 0.3 })),
+});
+/** Held until the next one starts, as in a transcription. */
+const captions = [caption('a', [0, 1, 2], 4), caption('b', [4, 5], 7), caption('c', [9], 10)];
+const glow = { animated: true, duration: 12 };
+const still = { animated: false, duration: 12 };
+
+/** Start and end on screen of every word. */
+const spans = (list: readonly Caption[], animated = true) =>
+  list.map((item, index) =>
+    item.words.map((word, i) => [
+      word.start,
+      Number(wordExit(item, i, captionUntil(list, index, animated), animated).end.toFixed(3)),
+    ]),
+  );
+
+describe('setWordTimes', () => {
+  it('changes one side of one word and nothing else', () => {
+    const before = spans(captions);
+    const later = spans(setWordTimes(captions, 'a1', { start: 1.4 }, glow));
+    expect(later[0]?.[1]).toEqual([1.4, before[0]?.[1]?.[1]]);
+    later[0]![1] = before[0]![1]!;
+    expect(later).toEqual(before);
+
+    const longer = spans(setWordTimes(captions, 'a0', { end: 3.9 }, glow));
+    expect(longer[0]?.[0]).toEqual([0, 3.9]);
+    longer[0]![0] = before[0]![0]!;
+    expect(longer).toEqual(before);
+  });
+
+  it('does not change how the other words fade', () => {
+    const edited = setWordTimes(captions, 'a0', { end: 3 }, glow);
+    for (let time = 0; time < 4.5; time += 0.05) {
+      const look = (list: readonly Caption[], i: number) =>
+        animateWord(list[0]!, i, time, { until: captionUntil(list, 0, true) }).opacity;
+      expect(look(edited, 1)).toBeCloseTo(look(captions, 1));
+      expect(look(edited, 2)).toBeCloseTo(look(captions, 2));
+    }
+  });
+
+  it('keeps the reading order', () => {
+    expect(spans(setWordTimes(captions, 'a1', { start: 3 }, glow))[0]?.[1]?.[0]).toBe(2);
+    expect(spans(setWordTimes(captions, 'a1', { start: -1 }, glow))[0]?.[1]?.[0]).toBe(0);
+  });
+
+  it('takes the held time of the previous caption when the first word comes earlier', () => {
+    const [previous, current] = setWordTimes(captions, 'b0', { start: 3 }, glow);
+    expect([previous?.end, current?.start]).toEqual([3, 3]);
+    const [, limited] = setWordTimes(captions, 'b0', { start: 1 }, glow);
+    expect(limited?.start).toBeCloseTo(2.1);
+  });
+
+  it('lets a word stay over the next caption, but not over the one after', () => {
+    const list = setWordTimes(captions, 'a2', { end: 20 }, glow);
+    expect(spans(list)[0]?.[2]?.[1]).toBe(7);
+    expect(list[0]?.end).toBe(4);
+    expect(findVisibleCaptions(list, 6, true).map(({ lane }) => lane)).toEqual(['upper', 'lower']);
+  });
+
+  it('keeps a minimum duration and stops at the end of the video', () => {
+    expect(spans(setWordTimes(captions, 'c0', { end: 0 }, glow))[2]).toEqual([[9, 9.1]]);
+    expect(spans(setWordTimes(captions, 'c0', { end: 50 }, glow))[2]).toEqual([[9, 12]]);
+  });
+
+  it('leaves exits automatic in still styles unless the end is dragged', () => {
+    const moved = setWordTimes(captions, 'a1', { start: 1.4 }, still);
+    expect(moved[0]?.words.some(({ exit }) => exit)).toBe(false);
+    const cut = setWordTimes(captions, 'a1', { end: 2 }, still);
+    expect(spans(cut, false)[0]?.map(([, end]) => end)).toEqual([4, 2, 4]);
+  });
+
+  it('returns the same array when nothing changes', () => {
+    expect(setWordTimes(captions, 'a0', { start: -1 }, glow)).toBe(captions);
+    expect(setWordTimes(captions, 'x', { start: 1 }, glow)).toBe(captions);
+  });
+});
+
+describe('moveWord', () => {
+  it('keeps the time on screen', () => {
+    const [start = 0, end = 0] = spans(captions)[0]?.[1] ?? [];
+    expect(spans(moveWord(captions, 'a1', start + 0.5, glow))[0]?.[1]).toEqual([
+      start + 0.5,
+      Number((end + 0.5).toFixed(3)),
+    ]);
+  });
+
+  it('stops at the limits', () => {
+    expect(spans(moveWord(captions, 'a1', 50, glow))[0]?.[1]?.[0]).toBe(2);
+    expect(spans(moveWord(captions, 'c0', 50, glow))[2]).toEqual([[11, 12]]);
+  });
+});
+
+describe('removeWord', () => {
+  it('removes the caption with its last word', () => {
+    expect(removeWord(captions, 'a0')[0]?.words).toHaveLength(2);
+    expect(removeWord(captions, 'a0')[0]?.start).toBe(1);
+    expect(removeWord(captions, 'c0')).toHaveLength(2);
+    expect(removeWord(captions, 'x')).toBe(captions);
+  });
+});

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Caption } from './types';
-import { animateWord, fadeAfterEnd, spokenWordIndex } from './word-animation';
+import { animateWord, spokenWordIndex, wordExit } from './word-animation';
 
 const caption = (starts: number[], end: number): Caption => ({
   id: 'c',
@@ -49,8 +49,8 @@ describe('animateWord', () => {
 
   it('uses the extra time when the caption may outlast its end', () => {
     const tight = caption([0, 0.5, 1], 1.2);
-    expect(animateWord(tight, 2, 1.2, 2).opacity).toBe(1);
-    expect(animateWord(tight, 2, 2, 2).opacity).toBeCloseTo(0);
+    expect(animateWord(tight, 2, 1.2, { until: 2 }).opacity).toBe(1);
+    expect(animateWord(tight, 2, 2, { until: 2 }).opacity).toBeCloseTo(0);
   });
 
   it('never returns invalid numbers when the last word has no room', () => {
@@ -59,10 +59,35 @@ describe('animateWord', () => {
   });
 });
 
-describe('fadeAfterEnd', () => {
+describe('styles without word animation', () => {
+  const look = (time: number, until: number) =>
+    animateWord(roomy, 0, time, { until, animated: false });
+
   it('fades only past the end of the caption', () => {
-    expect(fadeAfterEnd(roomy, 4.9, 5.4).opacity).toBe(1);
-    expect(fadeAfterEnd(roomy, 5.2, 5.4).opacity).toBeCloseTo(0.5);
-    expect(fadeAfterEnd(roomy, 4.9, 5).opacity).toBe(1);
+    expect(look(1, 5)).toEqual({ opacity: 1, scale: 1 });
+    expect(look(4.9, 5.4).opacity).toBe(1);
+    expect(look(5.2, 5.4).opacity).toBeCloseTo(0.5);
+    expect(look(4.9, 5).opacity).toBe(1);
+  });
+});
+
+describe('wordExit', () => {
+  const manual: Caption = {
+    ...roomy,
+    words: roomy.words.map((word, i) =>
+      i === 1 ? { ...word, exit: { start: 2, end: 2.4 } } : word,
+    ),
+  };
+
+  it('uses the exit set by hand in every style', () => {
+    expect(wordExit(manual, 1, 5, true)).toEqual({ start: 2, end: 2.4 });
+    for (const animated of [true, false]) {
+      expect(animateWord(manual, 1, 2.2, { animated }).opacity).toBeCloseTo(0.5);
+      expect(animateWord(manual, 0, 2.2, { animated }).opacity).toBe(1);
+    }
+  });
+
+  it('never goes past the limit', () => {
+    expect(wordExit(manual, 1, 2.1, true)).toEqual({ start: 2, end: 2.1 });
   });
 });

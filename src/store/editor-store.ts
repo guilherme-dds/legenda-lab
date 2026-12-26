@@ -11,6 +11,7 @@ import {
   setCaptionTimes,
   splitCaption,
 } from '@/core/edit-captions';
+import { moveWord, removeWord, setWordTimes } from '@/core/edit-words';
 import { DEFAULT_FRAMING, type Framing } from '@/core/frame';
 import { formatSrt, parseSrt } from '@/core/srt';
 import type { Caption } from '@/core/types';
@@ -49,6 +50,8 @@ type EditorState = {
   activeCaptionId: string | null;
   activeWordId: string | null;
   selectedCaptionId: string | null;
+  /** Set when the selection is a single word of that caption. */
+  selectedWordId: string | null;
 
   openVideo: (file: File) => Promise<void>;
   transcribe: () => Promise<void>;
@@ -66,17 +69,21 @@ type EditorState = {
   updateStyle: (change: Partial<CaptionStyle>) => void;
   updateFraming: (change: Partial<Framing>) => void;
   setPlayhead: (time: number) => void;
-  select: (id: string | null) => void;
+  select: (captionId: string | null, wordId?: string) => void;
   undo: () => void;
   redo: () => void;
 
   setText: (id: string, text: string) => void;
   setTimes: (id: string, times: { start?: number; end?: number }) => void;
   move: (id: string, start: number) => void;
+  setWordTimes: (wordId: string, times: { start?: number; end?: number }) => void;
+  moveWord: (wordId: string, start: number) => void;
   cutAt: (time: number) => void;
   split: (id: string, wordIndex: number) => void;
   merge: (id: string) => void;
   remove: (id: string) => void;
+  /** Removes the selected word, or the whole selected caption. */
+  removeSelected: () => void;
 };
 
 const createEditor: StateCreator<EditorState, [['temporal', unknown]]> = (set, get) => {
@@ -112,6 +119,11 @@ const createEditor: StateCreator<EditorState, [['temporal', unknown]]> = (set, g
     if (captions !== get().captions) set({ captions });
   };
 
+  const wordOptions = () => ({
+    animated: get().style.animated,
+    duration: get().video?.duration,
+  });
+
   /** Runs in the background, because the waveform is a help and the editor works without it. */
   async function loadPeaks(file: File) {
     peaksController?.abort();
@@ -137,6 +149,7 @@ const createEditor: StateCreator<EditorState, [['temporal', unknown]]> = (set, g
     activeCaptionId: null,
     activeWordId: null,
     selectedCaptionId: null,
+    selectedWordId: null,
 
     openVideo: (file) =>
       runTask('Abrindo vídeo', async () => {
@@ -152,6 +165,7 @@ const createEditor: StateCreator<EditorState, [['temporal', unknown]]> = (set, g
           activeCaptionId: null,
           activeWordId: null,
           selectedCaptionId: null,
+          selectedWordId: null,
         });
         useEditorStore.temporal.getState().clear();
         peaksController?.abort();
@@ -282,8 +296,12 @@ const createEditor: StateCreator<EditorState, [['temporal', unknown]]> = (set, g
       }
     },
 
-    select: (id) => {
-      if (get().selectedCaptionId !== id) set({ selectedCaptionId: id });
+    select: (captionId, wordId) => {
+      const state = get();
+      const selectedWordId = wordId ?? null;
+      if (state.selectedCaptionId !== captionId || state.selectedWordId !== selectedWordId) {
+        set({ selectedCaptionId: captionId, selectedWordId });
+      }
     },
     undo: () => {
       if (!get().task && !isGestureActive()) useEditorStore.temporal.getState().undo();
@@ -297,6 +315,10 @@ const createEditor: StateCreator<EditorState, [['temporal', unknown]]> = (set, g
       edit((captions) => setCaptionTimes(captions, id, times, get().video?.duration)),
     move: (id, start) =>
       edit((captions) => moveCaption(captions, id, start, get().video?.duration)),
+    setWordTimes: (wordId, times) =>
+      edit((captions) => setWordTimes(captions, wordId, times, wordOptions())),
+    moveWord: (wordId, start) =>
+      edit((captions) => moveWord(captions, wordId, start, wordOptions())),
     cutAt: (time) => edit((captions) => cutCaptions(captions, time)),
     split: (id, wordIndex) => edit((captions) => splitCaption(captions, id, wordIndex)),
     merge: (id) => edit((captions) => mergeWithNext(captions, id)),
@@ -308,6 +330,19 @@ const createEditor: StateCreator<EditorState, [['temporal', unknown]]> = (set, g
       if (selectedCaptionId === id && get().captions !== captions) {
         select((get().captions[index] ?? get().captions.at(-1))?.id ?? null);
       }
+    },
+    removeSelected: () => {
+      const { captions, selectedCaptionId, selectedWordId, select, remove } = get();
+      if (!selectedCaptionId) return;
+      if (!selectedWordId) return remove(selectedCaptionId);
+      const words = captions.find(({ id }) => id === selectedCaptionId)?.words ?? [];
+      const index = words.findIndex(({ id }) => id === selectedWordId);
+      edit((current) => removeWord(current, selectedWordId));
+      if (get().captions === captions) return;
+      // Never falls back to the caption, or the next Delete would take a whole phrase.
+      const neighbour = words[index + 1] ?? words[index - 1];
+      if (neighbour) select(selectedCaptionId, neighbour.id);
+      else select(null);
     },
   };
 };

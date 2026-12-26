@@ -39,3 +39,26 @@ export function rulerTimes(from: number, to: number, pixelsPerSecond: number): n
   }
   return times;
 }
+
+type Span = { start: number; end: number };
+
+/**
+ * Row where each staircase begins, counting from the bottom. A staircase that would cover blocks
+ * of the previous one climbs just enough to leave all of them reachable.
+ */
+export function stackStairs(stairs: readonly (readonly Span[])[], maxRows: number): number[] {
+  const bases: number[] = [];
+  stairs.forEach((blocks, index) => {
+    const previous = stairs[index - 1] ?? [];
+    const previousBase = bases[index - 1] ?? 0;
+    const isFree = (base: number) =>
+      blocks.every((block, row) => {
+        const below = previous[base + row - previousBase];
+        return !below || block.start >= below.end || block.end <= below.start;
+      });
+    let base = 0;
+    while (base + blocks.length <= maxRows && !isFree(base)) base++;
+    bases.push(base + blocks.length <= maxRows ? base : 0);
+  });
+  return bases;
+}

@@ -1,4 +1,4 @@
-import type { Caption } from './types';
+import type { Caption, Exit } from './types';
 
 export type WordLook = { opacity: number; scale: number };
 
@@ -19,36 +19,43 @@ export function spokenWordIndex(caption: Caption, time: number): number {
 }
 
 /**
- * Entrance and exit of one word: it zooms in when spoken and, once the last word is in, the
- * words fade in reading order. The exit is squeezed to be over at `until`.
+ * When a word leaves the screen. By default the words of an animated caption fade in reading
+ * order once the last one is in, squeezed to be over at `until`; the others leave together,
+ * fading only past the end of the caption. Exits set by hand win, but never go past `until`.
  */
+export function wordExit(caption: Caption, index: number, until: number, animated: boolean): Exit {
+  const exit = caption.words[index]?.exit;
+  if (exit) return { start: Math.min(exit.start, until), end: Math.min(exit.end, until) };
+  if (!animated) return { start: Math.min(caption.end, until), end: until };
+
+  const lastStart = caption.words.at(-1)?.start ?? caption.start;
+  const fullExit = FADE_OUT_STAGGER * (caption.words.length - 1) + FADE_OUT;
+  const earliest = Math.min(lastStart + ZOOM_IN, until - MIN_EXIT);
+  const exitStart = Math.max(until - fullExit, earliest, lastStart);
+  const squeeze = Math.max(0, until - exitStart) / fullExit;
+  const start = exitStart + index * FADE_OUT_STAGGER * squeeze;
+  return { start, end: start + FADE_OUT * squeeze };
+}
+
+/** Opacity left by the exit. Without room for a fade the word leaves at once. */
+function remaining({ start, end }: Exit, time: number): number {
+  return end > start ? 1 - progress(time, start, end - start) : Number(time < end);
+}
+
+/** Look of one word at `time`: it zooms in when spoken, in animated styles, and then fades. */
 export function animateWord(
   caption: Caption,
   index: number,
   time: number,
-  until = caption.end,
+  { until = caption.end, animated = true } = {},
 ): WordLook {
   const word = caption.words[index];
-  const last = caption.words.at(-1);
-  if (!word || !last || time < word.start) return { opacity: 0, scale: ZOOM_FROM };
+  if (!word) return { opacity: 0, scale: 1 };
+  const opacity = remaining(wordExit(caption, index, until, animated), time);
+  if (!animated) return { opacity, scale: 1 };
+  if (time < word.start) return { opacity: 0, scale: ZOOM_FROM };
 
   const zoom = 1 - (1 - progress(time, word.start, ZOOM_IN)) ** 3;
   const fadeIn = progress(time, word.start, FADE_IN);
-
-  const fullExit = FADE_OUT_STAGGER * (caption.words.length - 1) + FADE_OUT;
-  const earliest = Math.min(last.start + ZOOM_IN, until - MIN_EXIT);
-  const exitStart = Math.max(until - fullExit, earliest, last.start);
-  const squeeze = (until - exitStart) / fullExit;
-  const fadeOut =
-    squeeze > 0
-      ? progress(time, exitStart + index * FADE_OUT_STAGGER * squeeze, FADE_OUT * squeeze)
-      : 0;
-
-  return { opacity: fadeIn * (1 - fadeOut), scale: ZOOM_FROM + (1 - ZOOM_FROM) * zoom };
-}
-
-/** Styles without word animation only fade when they outlast their own end. */
-export function fadeAfterEnd(caption: Caption, time: number, until: number): WordLook {
-  const faded = until > caption.end ? progress(time, caption.end, until - caption.end) : 0;
-  return { opacity: 1 - faded, scale: 1 };
+  return { opacity: fadeIn * opacity, scale: ZOOM_FROM + (1 - ZOOM_FROM) * zoom };
 }

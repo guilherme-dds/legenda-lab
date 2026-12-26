@@ -5,6 +5,10 @@ export const MIN_CAPTION_DURATION = 0.1;
 
 const clamp = (value: number, min: number, max: number) => Math.min(Math.max(value, min), max);
 
+/** Back to the automatic exit, for edits that change which words share a caption. */
+const withoutExits = (words: readonly Word[]): Word[] =>
+  words.map(({ id, text, start, end }) => ({ id, text, start, end }));
+
 function replaceCaption(
   captions: readonly Caption[],
   id: string,
@@ -47,7 +51,7 @@ export function setCaptionText(
 
 /**
  * Moves the limits of a caption, never over its neighbours or past the end of the video. Words
- * are fitted inside.
+ * are fitted inside. A new end brings back the automatic exits, which follow it.
  */
 export function setCaptionTimes(
   captions: readonly Caption[],
@@ -55,7 +59,9 @@ export function setCaptionTimes(
   times: { start?: number; end?: number },
   duration = Infinity,
 ): readonly Caption[] {
-  return replaceCaption(captions, id, (caption, index) => {
+  return replaceCaption(captions, id, (original, index) => {
+    const caption =
+      times.end === undefined ? original : { ...original, words: withoutExits(original.words) };
     const min = captions[index - 1]?.end ?? 0;
     const max = captions[index + 1]?.start ?? Math.max(duration, caption.end);
     const latestStart = (times.end === undefined ? caption.end : max) - MIN_CAPTION_DURATION;
@@ -97,6 +103,7 @@ export function moveCaption(
       ...word,
       start: word.start + shift,
       end: word.end + shift,
+      ...(word.exit && { exit: { start: word.exit.start + shift, end: word.exit.end + shift } }),
     }));
     return [{ ...caption, words, start: caption.start + shift, end: caption.end + shift }];
   });
@@ -111,8 +118,9 @@ export function cutCaptions(captions: readonly Caption[], time: number): readonl
   if (!target) return captions;
   return replaceCaption(captions, target.id, (caption) => {
     const isLeft = (word: Word) => (word.start + word.end) / 2 < time;
-    const left = caption.words.filter(isLeft);
-    const right = caption.words.filter((word) => !isLeft(word));
+    const words = withoutExits(caption.words);
+    const left = words.filter(isLeft);
+    const right = words.filter((word) => !isLeft(word));
     const shortest = Math.min(time - caption.start, caption.end - time);
     if (left.length === 0 || right.length === 0 || shortest < MIN_CAPTION_DURATION) {
       return [caption];
@@ -140,8 +148,9 @@ export function splitCaption(
   wordIndex: number,
 ): readonly Caption[] {
   return replaceCaption(captions, id, (caption) => {
-    const left = caption.words.slice(0, wordIndex);
-    const right = caption.words.slice(wordIndex);
+    const words = withoutExits(caption.words);
+    const left = words.slice(0, wordIndex);
+    const right = words.slice(wordIndex);
     const cut = right[0]?.start;
     if (left.length === 0 || cut === undefined) return [caption];
     return [
@@ -157,7 +166,11 @@ export function mergeWithNext(captions: readonly Caption[], id: string): readonl
   const current = captions[index];
   const next = captions[index + 1];
   if (!current || !next) return captions;
-  const merged = { ...current, words: [...current.words, ...next.words], end: next.end };
+  const merged = {
+    ...current,
+    words: withoutExits([...current.words, ...next.words]),
+    end: next.end,
+  };
   return [...captions.slice(0, index), merged, ...captions.slice(index + 2)];
 }
 

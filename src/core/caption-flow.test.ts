@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { findVisibleCaptions } from './caption-flow';
+import { captionUntil, findVisibleCaptions } from './caption-flow';
 import type { Caption } from './types';
 
 const caption = (id: string, start: number, end: number, spokenUntil = end): Caption => ({
@@ -51,5 +51,22 @@ describe('findVisibleCaptions', () => {
       expect(visible.length).toBeLessThanOrEqual(2);
       expect(new Set(visible.map(({ lane }) => lane)).size).toBe(visible.length);
     }
+  });
+});
+
+describe('captionUntil', () => {
+  const withExit = (end: number): Caption => {
+    const [word] = quick[0]!.words;
+    return { ...quick[0]!, words: [{ ...word!, exit: { start: end - 0.1, end } }] };
+  };
+
+  it('follows exits set by hand, up to the end of the next caption', () => {
+    expect(captionUntil([withExit(1.5), ...quick.slice(1)], 0, true)).toBe(1.5);
+    expect(captionUntil([withExit(9), ...quick.slice(1)], 0, true)).toBe(4);
+  });
+
+  it('uses two lanes when a word stays over a distant caption', () => {
+    const list = [withExit(9.5), quick[3]!];
+    expect(at(9.2, true, list).map(([, lane]) => lane)).toEqual(['upper', 'lower']);
   });
 });

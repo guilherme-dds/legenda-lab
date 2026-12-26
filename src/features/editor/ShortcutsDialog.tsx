@@ -12,9 +12,10 @@ const SHORTCUTS = [
   ['Shift + ← / →', 'Voltar ou avançar 1 segundo'],
   ['↑ / ↓', 'Legenda anterior ou próxima'],
   ['S', 'Cortar a legenda no cursor'],
-  ['Delete', 'Excluir a legenda selecionada'],
+  ['Delete', 'Excluir a palavra ou a legenda selecionada'],
   ['Ctrl + Z', 'Desfazer'],
   ['Ctrl + Shift + Z', 'Refazer'],
+  ['Shift + arrastar', 'Mover a legenda inteira na linha do tempo'],
   ['Ctrl + roda do mouse', 'Zoom na linha do tempo'],
   ['?', 'Mostrar esta lista'],
 ];

@@ -18,9 +18,34 @@ export type VisibleCaption = {
   first: Caption;
 };
 
+/** When the last word leaves, in captions whose exits were set by hand. */
+function manualEnd({ words }: Caption): number | null {
+  const ends = words.flatMap(({ exit }) => (exit ? [exit.end] : []));
+  return ends.length > 0 && ends.length === words.length ? Math.max(...ends) : null;
+}
+
 function isClose(caption: Caption | undefined, next: Caption | undefined): boolean {
   if (!caption || !next) return false;
+  if ((manualEnd(caption) ?? 0) > next.start) return true;
   return next.start - (caption.words.at(-1)?.end ?? caption.end) < CLOSE_GAP;
+}
+
+/** When the caption at `index` is completely gone, which may be after the next one starts. */
+export function captionUntil(
+  captions: readonly Caption[],
+  index: number,
+  animated: boolean,
+): number {
+  const caption = captions[index];
+  const next = captions[index + 1];
+  if (!caption) return 0;
+  // Always gone before the next one ends, because the third caption reuses this lane.
+  const limit = next?.end ?? Infinity;
+  const manual = manualEnd(caption);
+  if (manual !== null) return Math.min(manual, limit);
+  if (!next || !isClose(caption, next)) return caption.end;
+  const linger = animated ? ANIMATED_LINGER : STILL_LINGER;
+  return Math.max(caption.end, Math.min(next.start + linger, limit));
 }
 
 /**
@@ -35,12 +60,7 @@ export function findVisibleCaptions(
   return captions.flatMap((caption, index) => {
     const next = captions[index + 1];
     const followed = isClose(caption, next);
-    const linger = animated ? ANIMATED_LINGER : STILL_LINGER;
-    // Gone before the next one ends, because the third caption reuses this lane.
-    const until =
-      next && followed
-        ? Math.max(caption.end, Math.min(next.start + linger, next.end))
-        : caption.end;
+    const until = captionUntil(captions, index, animated);
     if (time < caption.start || time >= until) return [];
 
     let firstIndex = index;

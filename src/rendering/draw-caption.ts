@@ -2,7 +2,7 @@ import { canvasFont, type CaptionStyle } from '@/core/caption-style';
 import { findVisibleCaptions, type VisibleCaption } from '@/core/caption-flow';
 import type { Size } from '@/core/frame';
 import type { Caption } from '@/core/types';
-import { animateWord, fadeAfterEnd, spokenWordIndex } from '@/core/word-animation';
+import { animateWord, spokenWordIndex } from '@/core/word-animation';
 import { layoutCaption, LINE_HEIGHT, placeBlock } from './layout-caption';
 
 type Context2D = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
@@ -85,9 +85,8 @@ function drawVisible(
 
   for (const drawLayer of layers) {
     words.forEach(({ text, x, y }, index) => {
-      const { opacity, scale } = style.animated
-        ? animateWord(caption, index, time, until)
-        : fadeAfterEnd(caption, time, until);
+      const { animated } = style;
+      const { opacity, scale } = animateWord(caption, index, time, { until, animated });
       if (opacity <= 0) return;
       ctx.save();
       ctx.globalAlpha = opacity;

@@ -46,14 +46,7 @@ export function useShortcuts(
 
     /** Returns whether the key was a shortcut. */
     function run(event: KeyboardEvent, video: HTMLVideoElement): boolean {
-      const {
-        cutAt,
-        redo,
-        remove,
-        selectedCaptionId,
-        undo,
-        video: info,
-      } = useEditorStore.getState();
+      const { cutAt, redo, removeSelected, undo, video: info } = useEditorStore.getState();
       const key = event.key.toLowerCase();
       if (event.ctrlKey || event.metaKey) {
         if (key === 'z') (event.shiftKey ? redo : undo)();
@@ -83,7 +76,7 @@ export function useShortcuts(
           cutAt(video.currentTime);
           return true;
         case 'delete':
-          if (selectedCaptionId) remove(selectedCaptionId);
+          removeSelected();
           return true;
         case '?':
           showShortcuts();
