@@ -14,7 +14,8 @@ type Props = { caption: Caption; number: number; isLast: boolean; onSeek: (time:
 
 export const CaptionRow = memo(function CaptionRow({ caption, number, isLast, onSeek }: Props) {
   const active = useEditorStore((state) => state.activeCaptionId === caption.id);
-  const { setText, setTimes, split, merge, remove } = useEditorStore.getState();
+  const selected = useEditorStore((state) => state.selectedCaptionId === caption.id);
+  const { setText, setTimes, split, merge, remove, select } = useEditorStore.getState();
   const [draft, setDraft] = useState<string | null>(null);
   const row = useRef<HTMLLIElement>(null);
   const wordsBeforeCaret = useRef(0);
@@ -22,8 +23,8 @@ export const CaptionRow = memo(function CaptionRow({ caption, number, isLast, on
   useEffect(() => {
     // Never scroll away from a field the user is typing in.
     const typing = row.current?.parentElement?.contains(document.activeElement);
-    if (active && !typing) row.current?.scrollIntoView({ block: 'nearest' });
-  }, [active]);
+    if ((active || selected) && !typing) row.current?.scrollIntoView({ block: 'nearest' });
+  }, [active, selected]);
 
   function commitText() {
     if (draft !== null) setText(caption.id, draft);
@@ -41,9 +42,11 @@ export const CaptionRow = memo(function CaptionRow({ caption, number, isLast, on
     <li
       ref={row}
       aria-current={active || undefined}
+      onFocus={() => select(caption.id)}
       className={cn(
-        'flex scroll-my-2 flex-col gap-0.5 border-b border-l-2 border-l-transparent px-4 pt-2.5 pb-1.5',
-        active && 'border-l-primary bg-card',
+        '[contain-intrinsic-size:auto_6.8rem] [content-visibility:auto] flex scroll-my-2 flex-col gap-0.5 border-b border-l-2 border-l-transparent px-4 pt-2.5 pb-1.5',
+        active && 'border-l-primary',
+        (active || selected) && 'bg-card',
       )}
     >
       <div className="flex items-center gap-1.5">

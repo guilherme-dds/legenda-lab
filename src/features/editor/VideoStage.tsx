@@ -3,7 +3,6 @@ import type { RefObject } from 'react';
 import { useEditorStore } from '@/store/editor-store';
 import { FileButton } from './FileButton';
 import { VIDEO_ACCEPT } from './open-file';
-import { Transport } from './Transport';
 import { VideoPreview } from './VideoPreview';
 
 export function VideoStage({ videoRef }: { videoRef: RefObject<HTMLVideoElement | null> }) {
@@ -29,11 +28,8 @@ export function VideoStage({ videoRef }: { videoRef: RefObject<HTMLVideoElement 
 
   return (
     // The key resets the player and its controls when another video is opened.
-    <section key={video.url} className="flex min-w-0 flex-1 flex-col">
-      <div className="min-h-0 flex-1 bg-screen p-4">
-        <VideoPreview video={video} videoRef={videoRef} />
-      </div>
-      <Transport videoRef={videoRef} duration={video.duration} />
+    <section key={video.url} className="min-w-0 flex-1 bg-screen p-4">
+      <VideoPreview video={video} videoRef={videoRef} />
     </section>
   );
 }

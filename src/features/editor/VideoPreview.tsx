@@ -1,5 +1,6 @@
 import { useCallback, useMemo, useRef, type RefObject } from 'react';
 import { outputSize, placeSource } from '@/core/frame';
+import { togglePlay } from '@/lib/video';
 import { drawCaption } from '@/rendering/draw-caption';
 import { useEditorStore, type LoadedVideo } from '@/store/editor-store';
 import { useVideoClock } from './use-video-clock';
@@ -52,11 +53,7 @@ export function VideoPreview({ video, videoRef }: Props) {
             width: percent(picture.width, frame.width),
             height: percent(picture.height, frame.height),
           }}
-          onClick={(event) => {
-            const element = event.currentTarget;
-            if (element.paused) void element.play();
-            else element.pause();
-          }}
+          onClick={(event) => togglePlay(event.currentTarget)}
           onError={() =>
             setMessage({ kind: 'error', text: 'O navegador não conseguiu reproduzir este vídeo.' })
           }

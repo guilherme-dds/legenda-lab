@@ -1,7 +1,7 @@
 import { Button } from '@/components/ui/button';
 import { useEditorStore } from '@/store/editor-store';
 import { FileButton } from './FileButton';
-import { confirmReplace, SRT_ACCEPT, VIDEO_ACCEPT } from './open-file';
+import { SRT_ACCEPT, VIDEO_ACCEPT } from './open-file';
 
 export function EditorHeader() {
   const video = useEditorStore((state) => state.video);
@@ -22,13 +22,7 @@ export function EditorHeader() {
             {hasCaptions && (
               <>
                 {video.hasAudio && (
-                  <Button
-                    variant="ghost"
-                    disabled={busy}
-                    onClick={() => {
-                      if (confirmReplace()) void transcribe();
-                    }}
-                  >
+                  <Button variant="ghost" disabled={busy} onClick={() => void transcribe()}>
                     Transcrever de novo
                   </Button>
                 )}
