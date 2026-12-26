@@ -10,7 +10,7 @@ Editor de legendas para vídeos curtos que roda 100% no navegador. Ele transcrev
 
 - Transcreve em português ou inglês, com o tempo de cada palavra.
 - Edita texto e tempo, divide, junta e exclui legendas.
-- Mostra a forma de onda numa linha do tempo com zoom, onde as legendas são arrastadas, esticadas e cortadas.
+- Mostra uma linha do tempo com forma de onda e zoom, onde cada palavra é um bloco: arraste as pontas para mudar quando ela entra ou sai da tela.
 - Desfaz e refaz qualquer edição, com atalhos de teclado (tecle `?` para ver a lista).
 - Importa e exporta SRT.
 - Muda o quadro para 9:16, 1:1 ou 16:9, cortando ou encaixando o vídeo.
@@ -74,7 +74,8 @@ flowchart LR
 - **A animação depende só do tempo.** [`animateWord`](src/core/word-animation.ts) não usa o quadro anterior, então pular para qualquer ponto do vídeo mostra o resultado certo.
 - **Cada tarefa pesada tem seu próprio worker.** Ele é encerrado no fim, o que libera a memória da GPU e torna o cancelamento imediato.
 - **O áudio é cortado nas pausas antes de transcrever.** As janelas sobrepostas da biblioteca geravam tempos fora de ordem. O raciocínio e as medições estão no [relatório de viabilidade](docs/viabilidade.md).
-- **A linha do tempo só desenha o que está na tela.** Com 500 legendas num vídeo de 25 minutos, ela tem 12 blocos na página. A forma de onda usa um [resumo do áudio](src/core/peaks.ts) feito em um worker, sem guardar o som na memória.
+- **A linha do tempo só desenha o que está na tela.** Com 500 legendas num vídeo de 25 minutos, ela tem 72 das 2.340 palavras na página. A forma de onda usa um [resumo do áudio](src/core/peaks.ts) feito em um worker, sem guardar o som na memória.
+- **O bloco mostra o tempo real na tela.** A linha do tempo e o desenho usam a mesma função, [`wordExit`](src/core/word-animation.ts). As saídas são automáticas até você ajustar uma palavra; daí em diante, [só ela muda](src/core/edit-words.ts).
 - **O histórico guarda referências, não cópias.** As edições nunca alteram o objeto antigo, então cada passo reaproveita as legendas que não mudaram. Um arraste inteiro conta como [um passo só](src/store/history.ts).
 - **Corrigir uma palavra não perde a sincronia.** Se o número de palavras não muda, cada uma mantém o próprio tempo.
 
