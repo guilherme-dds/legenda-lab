@@ -1,75 +1,75 @@
-@import "tailwindcss";
-@import "tw-animate-css";
-@import "shadcn/tailwind.css";
-@import "@fontsource-variable/archivo";
+@import 'tailwindcss';
+@import 'tw-animate-css';
+@import 'shadcn/tailwind.css';
+@import '@fontsource-variable/archivo';
 
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
-    --font-heading: var(--font-sans);
-    --font-sans: 'Archivo Variable', sans-serif;
-    --color-screen: var(--screen);
-    --color-ring: var(--ring);
-    --color-input: var(--input);
-    --color-border: var(--border);
-    --color-destructive: var(--destructive);
-    --color-accent-foreground: var(--accent-foreground);
-    --color-accent: var(--accent);
-    --color-muted-foreground: var(--muted-foreground);
-    --color-muted: var(--muted);
-    --color-secondary-foreground: var(--secondary-foreground);
-    --color-secondary: var(--secondary);
-    --color-primary-foreground: var(--primary-foreground);
-    --color-primary: var(--primary);
-    --color-popover-foreground: var(--popover-foreground);
-    --color-popover: var(--popover);
-    --color-card-foreground: var(--card-foreground);
-    --color-card: var(--card);
-    --color-foreground: var(--foreground);
-    --color-background: var(--background);
-    --radius-sm: calc(var(--radius) * 0.6);
-    --radius-md: calc(var(--radius) * 0.8);
-    --radius-lg: var(--radius);
-    --radius-xl: calc(var(--radius) * 1.4);
-    --radius-2xl: calc(var(--radius) * 1.8);
-    --radius-3xl: calc(var(--radius) * 2.2);
-    --radius-4xl: calc(var(--radius) * 2.6);
+  --font-heading: var(--font-sans);
+  --font-sans: 'Archivo Variable', sans-serif;
+  --color-screen: var(--screen);
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+  --color-foreground: var(--foreground);
+  --color-background: var(--background);
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-3xl: calc(var(--radius) * 2.2);
+  --radius-4xl: calc(var(--radius) * 2.6);
 }
 
 /* Dark only. Graphite of an editing room; the accent is the yellow of film subtitles. */
 :root {
-    color-scheme: dark;
-    --background: oklch(0.17 0.004 85);
-    --foreground: oklch(0.95 0.006 85);
-    --card: oklch(0.21 0.005 85);
-    --card-foreground: var(--foreground);
-    --popover: oklch(0.25 0.006 85);
-    --popover-foreground: var(--foreground);
-    --primary: oklch(0.87 0.16 95);
-    --primary-foreground: oklch(0.2 0.03 95);
-    --secondary: oklch(0.27 0.006 85);
-    --secondary-foreground: var(--foreground);
-    --muted: oklch(0.25 0.006 85);
-    --muted-foreground: oklch(0.72 0.01 85);
-    --accent: oklch(0.29 0.007 85);
-    --accent-foreground: var(--foreground);
-    --destructive: oklch(0.72 0.17 25);
-    --border: oklch(1 0 0 / 9%);
-    --input: oklch(1 0 0 / 16%);
-    --ring: var(--primary);
-    --radius: 0.5rem;
-    /* Behind the video, darker than every panel so the picture leads. */
-    --screen: oklch(0.11 0.003 85);
+  color-scheme: dark;
+  --background: oklch(0.17 0.004 85);
+  --foreground: oklch(0.95 0.006 85);
+  --card: oklch(0.21 0.005 85);
+  --card-foreground: var(--foreground);
+  --popover: oklch(0.25 0.006 85);
+  --popover-foreground: var(--foreground);
+  --primary: oklch(0.87 0.16 95);
+  --primary-foreground: oklch(0.2 0.03 95);
+  --secondary: oklch(0.27 0.006 85);
+  --secondary-foreground: var(--foreground);
+  --muted: oklch(0.25 0.006 85);
+  --muted-foreground: oklch(0.72 0.01 85);
+  --accent: oklch(0.29 0.007 85);
+  --accent-foreground: var(--foreground);
+  --destructive: oklch(0.72 0.17 25);
+  --border: oklch(1 0 0 / 9%);
+  --input: oklch(1 0 0 / 16%);
+  --ring: var(--primary);
+  --radius: 0.5rem;
+  /* Behind the video, darker than every panel so the picture leads. */
+  --screen: oklch(0.11 0.003 85);
 }
 
 @layer base {
   * {
     @apply border-border outline-ring/50;
-    }
+  }
   body {
     @apply bg-background text-foreground;
-    }
+  }
   html {
     @apply font-sans;
-    }
+  }
 }

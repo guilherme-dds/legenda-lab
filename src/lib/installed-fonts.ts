@@ -1,4 +1,4 @@
-import { FONT_WEIGHTS } from '../core/caption-style';
+import { FONT_WEIGHTS } from '@/core/caption-style';
 
 /**
  * Tells whether a font is installed by measuring text with it over two different fallbacks:

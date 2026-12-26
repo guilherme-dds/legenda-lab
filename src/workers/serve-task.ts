@@ -1,4 +1,4 @@
-import { serializeError } from '../core/errors';
+import { serializeError } from '@/core/errors';
 import type { WorkerReply } from './protocol';
 
 type TaskOutput<Result> = { result: Result; transfer?: Transferable[] };

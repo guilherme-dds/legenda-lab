@@ -1,4 +1,4 @@
-import type { Word } from '../core/types';
+import type { Word } from '@/core/types';
 
 export interface Transcriber {
   transcribe(

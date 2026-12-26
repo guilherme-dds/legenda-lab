@@ -1,5 +1,5 @@
-import { AppError } from '../core/errors';
-import type { Size } from '../core/frame';
+import { AppError } from '@/core/errors';
+import type { Size } from '@/core/frame';
 import { openInput } from './open-input';
 
 /** The exported file is built in memory, and browsers cap a single buffer near 2 GB. */

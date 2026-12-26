@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { findTimingProblem, findWidespreadProblem, joinSegments, toWords, type RawWord } from './words';
+import {
+  findTimingProblem,
+  findWidespreadProblem,
+  joinSegments,
+  toWords,
+  type RawWord,
+} from './words';
 
 const raw = (...times: [number, number | null][]): RawWord[] =>
   times.map((timestamp, index) => ({ text: ` w${index}`, timestamp }));

@@ -1,5 +1,5 @@
-import type { Segment } from '../core/segments';
-import type { RawWord } from '../core/words';
+import type { Segment } from '@/core/segments';
+import type { RawWord } from '@/core/words';
 
 export type WhisperDevice = 'webgpu' | 'wasm';
 
@@ -18,8 +18,7 @@ export type WhisperRequest = {
 };
 
 export type WhisperProgress =
-  | { stage: 'download'; loaded: number; total: number }
-  | { stage: 'transcribe'; progress: number };
+  { stage: 'download'; loaded: number; total: number } | { stage: 'transcribe'; progress: number };
 
 export type WhisperResult = {
   /** One list per segment, with times relative to its start. */

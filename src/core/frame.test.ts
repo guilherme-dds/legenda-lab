@@ -6,7 +6,10 @@ const tall = { width: 1080, height: 1920 };
 
 describe('outputSize', () => {
   it('keeps the original size, rounded to even numbers', () => {
-    expect(outputSize({ width: 1279, height: 721 }, 'original')).toEqual({ width: 1280, height: 722 });
+    expect(outputSize({ width: 1279, height: 721 }, 'original')).toEqual({
+      width: 1280,
+      height: 722,
+    });
   });
 
   it('uses the standard size when the shape changes', () => {

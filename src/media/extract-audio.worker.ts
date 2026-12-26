@@ -1,6 +1,6 @@
 import { Conversion, NullTarget, Output, WavOutputFormat } from 'mediabunny';
-import { AppError } from '../core/errors';
-import { serveTask } from '../workers/serve-task';
+import { AppError } from '@/core/errors';
+import { serveTask } from '@/workers/serve-task';
 import type { ExtractAudioRequest, ExtractedAudio } from './extract-audio';
 import { openInput } from './open-input';
 

@@ -59,7 +59,8 @@ describe('formatSrt', () => {
   });
 
   it('survives a round trip', () => {
-    const source = '1\n00:00:01,000 --> 00:00:02,000\nUm\n\n2\n01:02:03,456 --> 01:02:04,000\nDois três\n';
+    const source =
+      '1\n00:00:01,000 --> 00:00:02,000\nUm\n\n2\n01:02:03,456 --> 01:02:04,000\nDois três\n';
     expect(formatSrt(parseSrt(source).captions)).toBe(source);
   });
 });

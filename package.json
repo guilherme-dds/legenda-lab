@@ -1,7 +1,12 @@
 {
   "name": "legenda-lab",
   "private": true,
-  "version": "0.0.0",
+  "version": "0.2.0",
+  "description": "Editor de legendas que roda 100% no navegador",
+  "license": "MIT",
+  "engines": {
+    "node": ">=24"
+  },
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -9,7 +14,9 @@
     "preview": "vite preview",
     "lint": "eslint .",
     "typecheck": "tsc -b",
-    "test": "vitest run"
+    "test": "vitest run",
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
   },
   "dependencies": {
     "@fontsource-variable/archivo": "^5.3.1",
@@ -35,6 +42,7 @@
     "@webgpu/types": "^0.1.74",
     "eslint": "^10.17.0",
     "eslint-plugin-react-hooks": "^7.1.1",
+    "prettier": "^3.10.3",
     "tailwindcss": "^4.3.5",
     "typescript": "~6.0",
     "typescript-eslint": "^8.77.0",

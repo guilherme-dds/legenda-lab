@@ -1,4 +1,4 @@
-import type { Lane } from '../core/caption-flow';
+import type { Lane } from '@/core/caption-flow';
 
 export type PlacedWord = { text: string; x: number; y: number };
 /** Word heights are measured from the top of the block. */

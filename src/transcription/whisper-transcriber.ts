@@ -1,9 +1,9 @@
-import { isSilent } from '../core/audio';
-import { AppError } from '../core/errors';
-import { splitAtPauses } from '../core/segments';
-import type { Word } from '../core/types';
-import { findWidespreadProblem, joinSegments } from '../core/words';
-import { runWorkerTask } from '../workers/run-worker-task';
+import { isSilent } from '@/core/audio';
+import { AppError } from '@/core/errors';
+import { splitAtPauses } from '@/core/segments';
+import type { Word } from '@/core/types';
+import { findWidespreadProblem, joinSegments } from '@/core/words';
+import { runWorkerTask } from '@/workers/run-worker-task';
 import type { Transcriber } from './transcriber';
 import type {
   WhisperDevice,
@@ -56,11 +56,7 @@ export class WhisperTranscriber implements Transcriber {
     for (const setup of setups) {
       try {
         // The audio is copied, not transferred, so it survives for the next device.
-        const { words: raw } = await runWorkerTask<
-          WhisperRequest,
-          WhisperResult,
-          WhisperProgress
-        >({
+        const { words: raw } = await runWorkerTask<WhisperRequest, WhisperResult, WhisperProgress>({
           createWorker: () =>
             new Worker(new URL('./whisper.worker.ts', import.meta.url), { type: 'module' }),
           request: { audio, segments, language, ...setup },

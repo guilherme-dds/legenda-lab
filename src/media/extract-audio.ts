@@ -1,4 +1,4 @@
-import { runWorkerTask } from '../workers/run-worker-task';
+import { runWorkerTask } from '@/workers/run-worker-task';
 
 export type ExtractAudioRequest = { file: Blob };
 

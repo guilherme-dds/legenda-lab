@@ -1,4 +1,4 @@
-import type { FontFile } from '../rendering/register-font';
+import type { FontFile } from '@/rendering/register-font';
 
 const CACHE_NAME = 'legenda-lab-fonts';
 

@@ -25,7 +25,9 @@ describe('splitAtPauses', () => {
   });
 
   it('keeps short pauses inside a segment', () => {
-    expect(splitAtPauses(audio([1, 0], [1, 0.5], [0.3, 0], [1, 0.5], [1, 0]), RATE)).toHaveLength(1);
+    expect(splitAtPauses(audio([1, 0], [1, 0.5], [0.3, 0], [1, 0.5], [1, 0]), RATE)).toHaveLength(
+      1,
+    );
   });
 
   it('finds quiet speech', () => {

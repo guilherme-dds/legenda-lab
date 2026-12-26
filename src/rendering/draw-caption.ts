@@ -1,8 +1,8 @@
-import { canvasFont, type CaptionStyle } from '../core/caption-style';
-import { findVisibleCaptions, type VisibleCaption } from '../core/caption-flow';
-import type { Size } from '../core/frame';
-import type { Caption } from '../core/types';
-import { animateWord, fadeAfterEnd, spokenWordIndex } from '../core/word-animation';
+import { canvasFont, type CaptionStyle } from '@/core/caption-style';
+import { findVisibleCaptions, type VisibleCaption } from '@/core/caption-flow';
+import type { Size } from '@/core/frame';
+import type { Caption } from '@/core/types';
+import { animateWord, fadeAfterEnd, spokenWordIndex } from '@/core/word-animation';
 import { layoutCaption, LINE_HEIGHT, placeBlock } from './layout-caption';
 
 type Context2D = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;

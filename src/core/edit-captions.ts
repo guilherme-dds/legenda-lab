@@ -24,7 +24,10 @@ export function setCaptionText(captions: readonly Caption[], id: string, text: s
   return replaceCaption(captions, id, (caption) => {
     if (texts.length === 0) return [caption];
     if (texts.length === caption.words.length) {
-      const words = caption.words.map((word, index) => ({ ...word, text: texts[index] ?? word.text }));
+      const words = caption.words.map((word, index) => ({
+        ...word,
+        text: texts[index] ?? word.text,
+      }));
       return [{ ...caption, words }];
     }
     const start = caption.words[0]?.start ?? caption.start;

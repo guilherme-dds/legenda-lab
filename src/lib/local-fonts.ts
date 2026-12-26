@@ -1,4 +1,4 @@
-import type { FontFile } from '../rendering/register-font';
+import type { FontFile } from '@/rendering/register-font';
 
 const ROUTE = '/__local-fonts';
 

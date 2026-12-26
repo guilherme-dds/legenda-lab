@@ -4,9 +4,9 @@ import {
   type DataType,
   type ProgressInfo,
 } from '@huggingface/transformers';
-import { AppError } from '../core/errors';
-import type { RawWord } from '../core/words';
-import { serveTask } from '../workers/serve-task';
+import { AppError } from '@/core/errors';
+import type { RawWord } from '@/core/words';
+import { serveTask } from '@/workers/serve-task';
 import { limitAlignment } from './limit-alignment';
 import {
   WHISPER_MODELS,
@@ -91,6 +91,13 @@ serveTask<WhisperRequest, WhisperResult, WhisperProgress>(async (request, onProg
   const transcribeMs = performance.now() - start;
 
   return {
-    result: { words, dtype: Object.values(dtype).join(' + '), gpu, modelBytes, loadMs, transcribeMs },
+    result: {
+      words,
+      dtype: Object.values(dtype).join(' + '),
+      gpu,
+      modelBytes,
+      loadMs,
+      transcribeMs,
+    },
   };
 });

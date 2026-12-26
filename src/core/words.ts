@@ -5,11 +5,7 @@ import type { Word } from './types';
 export type RawWord = { text: string; timestamp: [number, number | null] };
 
 export type TimingProblem =
-  | 'non-finite'
-  | 'end-before-start'
-  | 'out-of-order'
-  | 'beyond-duration'
-  | 'collapsed';
+  'non-finite' | 'end-before-start' | 'out-of-order' | 'beyond-duration' | 'collapsed';
 
 const DURATION_TOLERANCE = 0.5;
 const MIN_WORDS_FOR_COLLAPSE = 5;

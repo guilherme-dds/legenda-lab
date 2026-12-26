@@ -1,13 +1,16 @@
-import { AppError, type AppErrorCode } from '../core/errors';
+import { AppError, type AppErrorCode } from '@/core/errors';
 
 const MESSAGES: Record<AppErrorCode, string> = {
-  'unsupported-browser': 'Este navegador não tem os recursos necessários. Use o Chrome ou o Edge atualizado.',
-  'unsupported-format': 'Não foi possível ler este formato. Tente um MP4 com vídeo H.264 e áudio AAC.',
+  'unsupported-browser':
+    'Este navegador não tem os recursos necessários. Use o Chrome ou o Edge atualizado.',
+  'unsupported-format':
+    'Não foi possível ler este formato. Tente um MP4 com vídeo H.264 e áudio AAC.',
   'file-too-large': 'O arquivo passa do limite de 2 GB. Exporte uma versão menor e tente de novo.',
   'no-video': 'Este arquivo não tem imagem. Escolha um vídeo.',
   'no-audio': 'Este vídeo não tem áudio para transcrever. Você ainda pode importar um SRT.',
   'no-speech': 'Nenhuma fala foi detectada neste vídeo.',
-  'model-download': 'Falha ao baixar o modelo de transcrição. Verifique sua conexão e tente de novo.',
+  'model-download':
+    'Falha ao baixar o modelo de transcrição. Verifique sua conexão e tente de novo.',
   'out-of-memory': 'Faltou memória. Feche outras abas ou use um vídeo menor.',
   'invalid-timestamps': 'O modelo devolveu tempos inválidos. Tente transcrever de novo.',
   unknown: 'Algo deu errado. Tente de novo.',

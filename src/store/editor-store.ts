@@ -1,26 +1,26 @@
 import { create } from 'zustand';
-import { STYLE_PRESETS, type CaptionStyle, type StylePreset } from '../core/caption-style';
-import { findCaptionAt, groupWords, cleanPunctuation } from '../core/captions';
+import { STYLE_PRESETS, type CaptionStyle, type StylePreset } from '@/core/caption-style';
+import { findCaptionAt, groupWords, cleanPunctuation } from '@/core/captions';
 import {
   mergeWithNext,
   removeCaption,
   setCaptionText,
   setCaptionTimes,
   splitCaption,
-} from '../core/edit-captions';
-import { DEFAULT_FRAMING, type Framing } from '../core/frame';
-import { formatSrt, parseSrt } from '../core/srt';
-import type { Caption } from '../core/types';
-import { spokenWordIndex } from '../core/word-animation';
-import { exportVideo } from '../export/export-video';
-import { describeError, isAbort } from '../lib/error-messages';
-import { downloadFile, readTextFile } from '../lib/files';
-import { loadLocalFonts } from '../lib/local-fonts';
-import { extractAudio } from '../media/extract-audio';
-import { inspectVideo, type VideoInfo } from '../media/inspect-video';
-import { registerFont, type FontFile } from '../rendering/register-font';
-import { loadFontFiles, saveFontFile } from '../storage/font-files';
-import { WhisperTranscriber } from '../transcription/whisper-transcriber';
+} from '@/core/edit-captions';
+import { DEFAULT_FRAMING, type Framing } from '@/core/frame';
+import { formatSrt, parseSrt } from '@/core/srt';
+import type { Caption } from '@/core/types';
+import { spokenWordIndex } from '@/core/word-animation';
+import { exportVideo } from '@/export/export-video';
+import { describeError, isAbort } from '@/lib/error-messages';
+import { downloadFile, readTextFile } from '@/lib/files';
+import { loadLocalFonts } from '@/lib/local-fonts';
+import { extractAudio } from '@/media/extract-audio';
+import { inspectVideo, type VideoInfo } from '@/media/inspect-video';
+import { registerFont, type FontFile } from '@/rendering/register-font';
+import { loadFontFiles, saveFontFile } from '@/storage/font-files';
+import { WhisperTranscriber } from '@/transcription/whisper-transcriber';
 
 export type Language = 'pt' | 'en';
 export type LoadedVideo = VideoInfo & { file: File; url: string };
@@ -156,7 +156,9 @@ export const useEditorStore = create<EditorState>()((set, get) => {
       runTask('Importando SRT', async () => {
         const { captions, skipped } = parseSrt(await readTextFile(file));
         if (captions.length === 0) {
-          set({ message: { kind: 'error', text: 'Nenhuma legenda válida foi encontrada neste SRT.' } });
+          set({
+            message: { kind: 'error', text: 'Nenhuma legenda válida foi encontrada neste SRT.' },
+          });
           return;
         }
         set({ captions: cleanPunctuation(captions) });
@@ -181,7 +183,10 @@ export const useEditorStore = create<EditorState>()((set, get) => {
         if (!video) return;
         const result = await exportVideo(
           { file: video.file, captions, style, framing, fontFile },
-          { signal, onProgress: (progress) => set({ task: { label: 'Exportando MP4', progress } }) },
+          {
+            signal,
+            onProgress: (progress) => set({ task: { label: 'Exportando MP4', progress } }),
+          },
         );
         downloadFile(`${baseName()}-legendado.mp4`, result.video);
         const text =
@@ -211,7 +216,9 @@ export const useEditorStore = create<EditorState>()((set, get) => {
 
     restoreFonts: async () => {
       const sources = await Promise.allSettled([loadFontFiles(), loadLocalFonts()]);
-      const found = sources.flatMap((source) => (source.status === 'fulfilled' ? source.value : []));
+      const found = sources.flatMap((source) =>
+        source.status === 'fulfilled' ? source.value : [],
+      );
       // A font chosen by hand comes first and wins over an installed one with the same name.
       const fonts = found.filter(
         (font, index) => found.findIndex(({ name }) => name === font.name) === index,

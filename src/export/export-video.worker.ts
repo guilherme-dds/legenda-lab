@@ -7,12 +7,12 @@ import {
   Quality,
   type Input,
 } from 'mediabunny';
-import { AppError } from '../core/errors';
-import { outputSize, placeSource } from '../core/frame';
-import { openInput } from '../media/open-input';
-import { drawCaption } from '../rendering/draw-caption';
-import { registerFont } from '../rendering/register-font';
-import { serveTask } from '../workers/serve-task';
+import { AppError } from '@/core/errors';
+import { outputSize, placeSource } from '@/core/frame';
+import { openInput } from '@/media/open-input';
+import { drawCaption } from '@/rendering/draw-caption';
+import { registerFont } from '@/rendering/register-font';
+import { serveTask } from '@/workers/serve-task';
 import type { ExportRequest, ExportResult } from './export-video';
 
 async function firstAudioPacket(input: Input): Promise<Uint8Array | null> {

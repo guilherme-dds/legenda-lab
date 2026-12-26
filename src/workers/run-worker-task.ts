@@ -1,4 +1,4 @@
-import { AppError } from '../core/errors';
+import { AppError } from '@/core/errors';
 import type { WorkerReply } from './protocol';
 
 type TaskOptions<Request, Progress> = {
