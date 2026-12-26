@@ -62,15 +62,16 @@ export function groupWords(words: readonly Word[], duration = Infinity): Caption
 }
 
 /**
- * Drops the full stop of each sentence, which captions do not need. Ellipses, question and
- * exclamation marks stay, and so do dots inside a word, as in "3.5".
+ * Drops the full stop of each sentence and the comma at the end of a caption. Ellipses, question
+ * and exclamation marks stay, and so do dots inside a word, as in "3.5".
  */
-export function removeFullStops(captions: readonly Caption[]): Caption[] {
+export function cleanPunctuation(captions: readonly Caption[]): Caption[] {
   return captions.map((caption) => ({
     ...caption,
-    words: caption.words.map((word) => {
+    words: caption.words.map((word, index) => {
       const text = word.text.replace(/(?<=[^.])\.(?=["'”’»)]*$)/, '');
-      return { ...word, text };
+      const isLast = index === caption.words.length - 1;
+      return { ...word, text: isLast ? text.replace(/(?<=.),(?=["'”’»)]*$)/, '') : text };
     }),
   }));
 }

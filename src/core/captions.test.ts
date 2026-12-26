@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { captionText, findCaptionAt, groupWords, removeFullStops } from './captions';
+import { captionText, findCaptionAt, groupWords, cleanPunctuation } from './captions';
 import type { Word } from './types';
 
 const word = (text: string, start: number, end: number): Word => ({ id: text, text, start, end });
@@ -49,9 +49,9 @@ describe('groupWords', () => {
   });
 });
 
-describe('removeFullStops', () => {
+describe('cleanPunctuation', () => {
   const clean = (text: string) =>
-    removeFullStops([{ id: 'c', start: 0, end: 9, words: speech(text) }]).map(captionText)[0];
+    cleanPunctuation([{ id: 'c', start: 0, end: 9, words: speech(text) }]).map(captionText)[0];
 
   it.each([
     ['Ele voltou.', 'Ele voltou'],
@@ -59,6 +59,8 @@ describe('removeFullStops', () => {
     ['“Ele voltou.”', '“Ele voltou”'],
     ['Será... sim… não?! é!', 'Será... sim… não?! é!'],
     ['custa 3.5, tá', 'custa 3.5, tá'],
+    ['O Scott, antes de sair,', 'O Scott, antes de sair'],
+    ['“O Scott,”', '“O Scott”'],
     ['.', '.'],
   ])('turns "%s" into "%s"', (text, expected) => {
     expect(clean(text)).toBe(expected);
