@@ -23,6 +23,9 @@ export function EditorPage() {
     if (videoRef.current) videoRef.current.currentTime = time;
   }, []);
   useLeaveWarning();
+  useEffect(() => {
+    useEditorStore.getState().restoreFonts().catch(console.error);
+  }, []);
 
   return (
     <DropArea>

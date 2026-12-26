@@ -13,6 +13,7 @@ export function VideoPreview({ video, videoRef }: Props) {
   const captions = useEditorStore((state) => state.captions);
   const style = useEditorStore((state) => state.style);
   const framing = useEditorStore((state) => state.framing);
+  const fontFiles = useEditorStore((state) => state.fontFiles);
   const { setPlayhead, setMessage } = useEditorStore.getState();
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
@@ -29,7 +30,8 @@ export function VideoPreview({ video, videoRef }: Props) {
     },
     [setPlayhead, frame, captions, style],
   );
-  useVideoClock(videoRef, drawAt);
+  // A font that has just loaded changes the drawing too.
+  useVideoClock(videoRef, drawAt, fontFiles);
 
   return (
     <div className="grid size-full place-items-center [container-type:size]">

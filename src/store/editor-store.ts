@@ -17,6 +17,8 @@ import { describeError, isAbort } from '../lib/error-messages';
 import { downloadFile, readTextFile } from '../lib/files';
 import { extractAudio } from '../media/extract-audio';
 import { inspectVideo, type VideoInfo } from '../media/inspect-video';
+import { registerFont, type FontFile } from '../rendering/register-font';
+import { loadFontFiles, saveFontFile } from '../storage/font-files';
 import { WhisperTranscriber } from '../transcription/whisper-transcriber';
 
 export type Language = 'pt' | 'en';
@@ -30,6 +32,8 @@ type EditorState = {
   captions: Caption[];
   style: CaptionStyle;
   framing: Framing;
+  /** Fonts loaded from files; installed ones may be hidden by the browser. */
+  fontFiles: FontFile[];
   language: Language;
   task: Task | null;
   message: Message | null;
@@ -43,6 +47,9 @@ type EditorState = {
   importSrt: (file: File) => Promise<void>;
   exportSrt: () => void;
   exportMp4: () => Promise<void>;
+
+  importFont: (file: File) => Promise<void>;
+  restoreFonts: () => Promise<void>;
 
   setLanguage: (language: Language) => void;
   setMessage: (message: Message | null) => void;
@@ -92,6 +99,7 @@ export const useEditorStore = create<EditorState>()((set, get) => {
     captions: [],
     style: STYLE_PRESETS.classic,
     framing: DEFAULT_FRAMING,
+    fontFiles: [],
     language: 'pt',
     task: null,
     message: null,
@@ -167,10 +175,11 @@ export const useEditorStore = create<EditorState>()((set, get) => {
 
     exportMp4: () =>
       runTask('Exportando MP4', async (signal) => {
-        const { video, captions, style, framing } = get();
+        const { video, captions, style, framing, fontFiles } = get();
+        const fontFile = fontFiles.find(({ name }) => name === style.font);
         if (!video) return;
         const result = await exportVideo(
-          { file: video.file, captions, style, framing },
+          { file: video.file, captions, style, framing, fontFile },
           { signal, onProgress: (progress) => set({ task: { label: 'Exportando MP4', progress } }) },
         );
         downloadFile(`${baseName()}-legendado.mp4`, result.video);
@@ -180,6 +189,30 @@ export const useEditorStore = create<EditorState>()((set, get) => {
             : 'MP4 exportado.';
         set({ message: { kind: 'info', text } });
       }),
+
+    importFont: async (file) => {
+      const font = { name: file.name.replace(/\.[^.]+$/, ''), data: file };
+      try {
+        await registerFont(font);
+      } catch (error) {
+        console.error(error);
+        set({ message: { kind: 'error', text: 'Não foi possível ler este arquivo de fonte.' } });
+        return;
+      }
+      set((state) => ({
+        fontFiles: [...state.fontFiles.filter(({ name }) => name !== font.name), font],
+        style: { ...state.style, font: font.name },
+        message: { kind: 'info', text: `Fonte ${font.name} carregada.` },
+      }));
+      // The font already works; failing to keep it only means choosing it again next time.
+      await saveFontFile(font).catch(console.error);
+    },
+
+    restoreFonts: async () => {
+      const fonts = await loadFontFiles();
+      await Promise.all(fonts.map(registerFont));
+      set({ fontFiles: fonts });
+    },
 
     setLanguage: (language) => set({ language }),
     setMessage: (message) => set({ message }),

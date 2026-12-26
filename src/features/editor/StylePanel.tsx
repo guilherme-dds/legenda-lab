@@ -10,6 +10,8 @@ import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { needsFraming, outputSize, type FrameFormat, type Framing } from '@/core/frame';
 import { findInstalledFonts } from '@/lib/installed-fonts';
 import { useEditorStore } from '@/store/editor-store';
+import { FileButton } from './FileButton';
+import { FONT_ACCEPT } from './open-file';
 import { ColorField, Section, SliderField } from './controls';
 import { PresetPicker } from './PresetPicker';
 
@@ -83,7 +85,9 @@ function TextSection() {
   const style = useEditorStore((state) => state.style);
   const updateStyle = useEditorStore((state) => state.updateStyle);
   const [installed] = useState(findInstalledFonts);
-  const missing = !installed.includes(style.font);
+  const fontFiles = useEditorStore((state) => state.fontFiles);
+  const available = [...new Set([...fontFiles.map(({ name }) => name), ...installed])];
+  const missing = !available.includes(style.font);
 
   return (
     <Section title="Texto">
@@ -96,7 +100,7 @@ function TextSection() {
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            {(missing ? [style.font, ...installed] : installed).map((font) => (
+            {(missing ? [style.font, ...available] : available).map((font) => (
               <SelectItem key={font} value={font}>
                 {font}
               </SelectItem>
@@ -106,9 +110,13 @@ function TextSection() {
       </div>
       {missing && (
         <p role="status" className="text-xs text-pretty text-destructive">
-          A fonte {style.font} não está instalada neste computador. Outra será usada no lugar.
+          O navegador não encontrou a fonte {style.font}, então outra será usada. Alguns, como o
+          Brave, escondem as fontes instaladas. Carregue o arquivo dela para usá-la.
         </p>
       )}
+      <FileButton accept={FONT_ACCEPT} variant="secondary" size="sm" className="self-start">
+        Carregar arquivo de fonte
+      </FileButton>
       <SliderField
         label="Tamanho"
         value={style.size}

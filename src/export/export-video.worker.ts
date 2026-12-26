@@ -11,6 +11,7 @@ import { AppError } from '../core/errors';
 import { outputSize, placeSource } from '../core/frame';
 import { openInput } from '../media/open-input';
 import { drawCaption } from '../rendering/draw-caption';
+import { registerFont } from '../rendering/register-font';
 import { serveTask } from '../workers/serve-task';
 import type { ExportRequest, ExportResult } from './export-video';
 
@@ -31,8 +32,9 @@ async function describeAudio(source: Input, video: Blob): Promise<ExportResult['
 }
 
 serveTask<ExportRequest, ExportResult, number>(async (request, onProgress) => {
-  const { file, captions, style, framing } = request;
+  const { file, captions, style, framing, fontFile } = request;
   const start = performance.now();
+  if (fontFile) await registerFont(fontFile);
   using input = await openInput(file);
   const track = await input.getPrimaryVideoTrack();
   if (!track) throw new AppError('no-video', 'The file has no video track');

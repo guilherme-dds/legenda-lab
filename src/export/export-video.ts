@@ -1,6 +1,7 @@
 import type { CaptionStyle } from '../core/caption-style';
 import type { Framing } from '../core/frame';
 import type { Caption } from '../core/types';
+import type { FontFile } from '../rendering/register-font';
 import { runWorkerTask } from '../workers/run-worker-task';
 
 export type ExportRequest = {
@@ -8,6 +9,8 @@ export type ExportRequest = {
   captions: Caption[];
   style: CaptionStyle;
   framing: Framing;
+  /** Set when the style uses a font loaded from a file instead of an installed one. */
+  fontFile?: FontFile;
 };
 export type ExportResult = {
   video: Blob;

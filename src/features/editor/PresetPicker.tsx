@@ -31,13 +31,15 @@ const SAMPLE_FRAME = { width: 300, height: 100 };
 /** Thumbnail made by the real renderer, so it always matches what the style does. */
 function PresetSample({ preset }: { preset: StylePreset }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const fontFiles = useEditorStore((state) => state.fontFiles);
   useEffect(() => {
     const ctx = canvasRef.current?.getContext('2d');
     if (!ctx) return;
     ctx.clearRect(0, 0, SAMPLE_FRAME.width, SAMPLE_FRAME.height);
     const style = { ...STYLE_PRESETS[preset], size: SAMPLE_SIZES[preset], position: 0.5 };
     drawCaption(ctx, SAMPLE_FRAME, [SAMPLE], style, 3);
-  }, [preset]);
+    // A font that has just loaded changes the sample too.
+  }, [preset, fontFiles]);
   return <canvas ref={canvasRef} {...SAMPLE_FRAME} aria-hidden className="w-full" />;
 }
 

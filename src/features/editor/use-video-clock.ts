@@ -4,10 +4,12 @@ import { useEffect, type RefObject } from 'react';
  * Calls `onTime` on every frame while the video plays and whenever the position changes.
  * `timeupdate` alone fires only about 4 times a second. `onTime` must be memoized: a new
  * function also runs at once, so a paused video reflects changes in captions or style.
+ * A new `refreshKey` has the same effect.
  */
 export function useVideoClock(
   videoRef: RefObject<HTMLVideoElement | null>,
   onTime: (time: number) => void,
+  refreshKey?: unknown,
 ): void {
   useEffect(() => {
     const video = videoRef.current;
@@ -37,5 +39,5 @@ export function useVideoClock(
       video.removeEventListener('pause', stop);
       video.removeEventListener('seeking', update);
     };
-  }, [videoRef, onTime]);
+  }, [videoRef, onTime, refreshKey]);
 }
