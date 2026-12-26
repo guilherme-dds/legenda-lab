@@ -2,17 +2,22 @@
 
 Editor de legendas que roda 100% no navegador. O vídeo nunca sai do computador.
 
-## O que já funciona (v0.1)
+## O que já funciona (v0.2)
 
 - Abrir um vídeo clicando ou arrastando.
 - Transcrever a fala em português ou inglês, com progresso e cancelamento.
 - Editar texto e tempo, dividir, juntar e excluir legendas.
 - Clicar numa legenda para ir até aquele ponto do vídeo.
 - Importar e exportar SRT.
+- Mudar o quadro para 9:16, 1:1 ou 16:9, cortando ou encaixando o vídeo.
+- Escolher entre quatro estilos (Clássico, Destaque, Cinema e Glow) e ajustar fonte, tamanho, cor, contorno, brilho e altura.
+- Ver a legenda sobre o vídeo e exportar um MP4 igual à prévia.
+
+As fontes vêm do computador. O estilo Glow usa a fonte Designer; sem ela instalada, o app avisa e usa outra.
 
 As legendas ainda não são salvas: exporte o SRT antes de fechar a página.
 
-Próximas etapas: estilos e exportação em MP4, linha do tempo e projetos salvos.
+Próximas etapas: linha do tempo e projetos salvos.
 O teste de viabilidade está em [docs/viabilidade.md](docs/viabilidade.md).
 
 ## Como rodar
