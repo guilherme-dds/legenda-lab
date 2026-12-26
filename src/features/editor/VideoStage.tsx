@@ -64,7 +64,7 @@ export function VideoStage({ videoRef }: { videoRef: RefObject<HTMLVideoElement 
   }
 
   return (
-    <section className="grid min-h-0 min-w-0 flex-1 place-items-center bg-screen p-4">
+    <section className="grid min-h-0 min-w-0 flex-1 grid-cols-[minmax(0,1fr)] grid-rows-[minmax(0,1fr)] place-items-center bg-screen p-4">
       <video
         key={video.url}
         ref={videoRef}
