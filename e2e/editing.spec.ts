@@ -90,10 +90,10 @@ test('words picked together move in time by the same distance', async ({ page })
     .click({ modifiers: ['Control'] });
   const before = await Promise.all([0, 1, 2, 3, 4].map((i) => boxOf(words(page).nth(i))));
 
-  const grabbed = before[3]!;
+  const grabbed = before[3];
   await drag(page, { x: grabbed.x + grabbed.width / 2, y: grabbed.y + 8 }, 20, 0);
   const after = await Promise.all([0, 1, 2, 3, 4].map((i) => boxOf(words(page).nth(i))));
-  const shifts = after.map((box, i) => Math.round(box.x - before[i]!.x));
+  const shifts = after.map((box, i) => Math.round(box.x - before[i].x));
   expect(shifts[2]).toBeGreaterThan(5);
   expect(shifts).toEqual([0, 0, shifts[2], shifts[2], 0]);
   // Each one stays on its row.
