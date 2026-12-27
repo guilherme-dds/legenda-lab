@@ -28,3 +28,5 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
+      # Google Chrome comes with the runner.
+      - run: npm run e2e
