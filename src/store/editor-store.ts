@@ -10,6 +10,7 @@ import {
   removeCaption,
   setCaptionText,
   setCaptionTimes,
+  setWordText,
   splitCaption,
 } from '@/core/edit-captions';
 import { moveWords, removeWords, setWordTimes } from '@/core/edit-words';
@@ -87,6 +88,7 @@ type EditorState = Selection & {
   redo: () => void;
 
   setText: (id: string, text: string) => void;
+  setWordText: (wordId: string, text: string) => void;
   setTimes: (id: string, times: { start?: number; end?: number }) => void;
   move: (id: string, start: number) => void;
   setWordTimes: (wordId: string, times: { start?: number; end?: number }) => void;
@@ -350,6 +352,7 @@ const createEditor: StateCreator<EditorState, [['temporal', unknown]]> = (set, g
     },
 
     setText: (id, text) => edit((captions) => setCaptionText(captions, id, text)),
+    setWordText: (wordId, text) => edit((captions) => setWordText(captions, wordId, text)),
     setTimes: (id, times) =>
       edit((captions) => setCaptionTimes(captions, id, times, get().video?.duration)),
     move: (id, start) =>

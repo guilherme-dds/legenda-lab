@@ -1,9 +1,19 @@
-import { memo, useEffect, useMemo, useRef, type PointerEvent, type RefObject } from 'react';
+import {
+  memo,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type MouseEvent,
+  type PointerEvent,
+  type RefObject,
+} from 'react';
 import { captionUntil } from '@/core/caption-flow';
 import { snapBlock, snapTo, stackStairs } from '@/core/timeline';
 import type { Caption } from '@/core/types';
 import { wordExit } from '@/core/word-animation';
 import { cn } from '@/lib/utils';
+import { TextEditor } from '@/features/editor/TextEditor';
 import { useEditorStore } from '@/store/editor-store';
 import { endGesture, startGesture } from '@/store/history';
 
@@ -63,7 +73,11 @@ const WordStairs = memo(function WordStairs(props: StairsProps) {
       ? groupWordIds
       : null,
   );
-  const { move, moveWords, select, setWordTimes, toggleSelected } = useEditorStore.getState();
+  const { move, moveWords, select, setWordText, setWordTimes, toggleSelected } =
+    useEditorStore.getState();
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const editingIndex = caption.words.findIndex(({ id }) => id === editingId);
+  const editingWord = caption.words[editingIndex];
   const drag = useRef<Drag>(null);
 
   // Blocks that disappear in the middle of a drag never get the final pointer event.
@@ -144,6 +158,15 @@ const WordStairs = memo(function WordStairs(props: StairsProps) {
     finish();
   }
 
+  function onDoubleClick(event: MouseEvent<HTMLElement>) {
+    if (event.ctrlKey || event.metaKey || event.shiftKey) return;
+    const block = (event.target as HTMLElement).closest<HTMLElement>('[data-word]');
+    if (!block?.dataset.word) return;
+    // Playing on could scroll the field out of the page.
+    videoRef.current?.pause();
+    setEditingId(block.dataset.word);
+  }
+
   const bottomOf = (index: number) => `${(((base + index) % rows) * 100) / rows}%`;
 
   if (pixelsPerSecond < MIN_WORD_ZOOM) {
@@ -170,6 +193,7 @@ const WordStairs = memo(function WordStairs(props: StairsProps) {
       onPointerMove={onPointerMove}
       onPointerUp={onPointerUp}
       onPointerCancel={finish}
+      onDoubleClick={onDoubleClick}
     >
       {caption.words.map((word, index) => {
         const exit = wordExit(caption, index, until, animated);
@@ -220,6 +244,20 @@ const WordStairs = memo(function WordStairs(props: StairsProps) {
           </div>
         );
       })}
+      {editingWord && (
+        <TextEditor
+          key={editingWord.id}
+          label="Texto da palavra"
+          value={editingWord.text}
+          onCommit={(text) => setWordText(editingWord.id, text)}
+          onClose={() => setEditingId(null)}
+          className="absolute z-30 h-6 w-32 overflow-hidden rounded-xs px-2 py-0 text-xs leading-5.5 whitespace-nowrap md:text-xs"
+          style={{
+            left: `min(${editingWord.start * pixelsPerSecond}px, 100% - 8rem)`,
+            bottom: bottomOf(editingIndex),
+          }}
+        />
+      )}
     </div>
   );
 });

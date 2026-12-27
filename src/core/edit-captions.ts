@@ -49,6 +49,27 @@ export function setCaptionText(
   });
 }
 
+/** Changes one word. Several words in its place share its time, and blank text is ignored. */
+export function setWordText(
+  captions: readonly Caption[],
+  wordId: string,
+  text: string,
+): readonly Caption[] {
+  const caption = captions.find(({ words }) => words.some(({ id }) => id === wordId));
+  const word = caption?.words.find(({ id }) => id === wordId);
+  const texts = toTexts(text);
+  const [first] = texts;
+  if (!caption || !word || !first || text.trim() === word.text) return captions;
+  return replaceCaption(captions, caption.id, () => {
+    const isAlone = texts.length === 1;
+    const words = (isAlone ? caption.words : withoutExits(caption.words)).flatMap((other) => {
+      if (other.id !== wordId) return [other];
+      return isAlone ? [{ ...other, text: first }] : spreadWords(texts, word.start, word.end);
+    });
+    return [{ ...caption, words }];
+  });
+}
+
 /**
  * Moves the limits of a caption, never over its neighbours or past the end of the video. Words
  * are fitted inside. A new end brings back the automatic exits, which follow it.

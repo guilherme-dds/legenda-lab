@@ -7,6 +7,7 @@ import {
   removeCaption,
   setCaptionText,
   setCaptionTimes,
+  setWordText,
   splitCaption,
 } from './edit-captions';
 import type { Caption } from './types';
@@ -42,6 +43,30 @@ describe('setCaptionText', () => {
 
   it('ignores blank text', () => {
     expect(setCaptionText(captions, 'a', '  ')).toEqual(captions);
+  });
+});
+
+describe('setWordText', () => {
+  it('changes one word and keeps every time', () => {
+    const [first] = setWordText(captions, 'a1', ' gente ');
+    expect(first?.words).toEqual([
+      captions[0]?.words[0],
+      { ...captions[0]?.words[1], text: 'gente' },
+    ]);
+  });
+
+  it('shares the time of the word between the ones that replace it', () => {
+    const words = setWordText(captions, 'a0', 'oi oi')[0]?.words;
+    expect(words?.map((w) => [w.text, w.start, w.end])).toEqual([
+      ['oi', 0, 0.5],
+      ['oi', 0.5, 1],
+      ['mundo', 1, 2],
+    ]);
+  });
+
+  it('returns the same array when nothing changes', () => {
+    for (const text of ['olá', ' ']) expect(setWordText(captions, 'a0', text)).toBe(captions);
+    expect(setWordText(captions, 'x', 'oi')).toBe(captions);
   });
 });
 

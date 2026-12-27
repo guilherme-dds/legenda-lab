@@ -14,13 +14,15 @@ const SHORTCUTS = [
   [', / .', 'Palavra anterior ou próxima'],
   ['I / O', 'Começar ou terminar a palavra ou a legenda no cursor'],
   ['S', 'Cortar a legenda no cursor'],
-  ['Delete', 'Excluir a palavra ou a legenda selecionada'],
+  ['Delete', 'Excluir o que está selecionado'],
   ['Ctrl + Z', 'Desfazer'],
   ['Ctrl + Shift + Z', 'Refazer'],
+  ['Dois cliques', 'Editar o texto na linha do tempo ou no vídeo'],
+  ['Ctrl + clique', 'Selecionar várias palavras na linha do tempo'],
   ['Shift + arrastar', 'Mover a legenda inteira na linha do tempo'],
-  ['Ctrl + setas', 'Mover a legenda no vídeo'],
+  ['Ctrl + setas', 'Mover no vídeo as legendas selecionadas'],
   ['Arrastar no vídeo', 'Mover a legenda, com encaixe na grade'],
-  ['Ctrl + roda do mouse', 'Zoom na linha do tempo'],
+  ['Ctrl + roda do mouse', 'Zoom no vídeo ou na linha do tempo'],
   ['?', 'Mostrar esta lista'],
 ];
 

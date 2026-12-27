@@ -2,11 +2,13 @@ import {
   useEffect,
   useRef,
   useState,
+  type CSSProperties,
   type MouseEvent,
   type PointerEvent,
   type RefObject,
 } from 'react';
 import { dragPosition, GRID, moveBlocks, surround, type Block } from '@/core/caption-position';
+import { captionText } from '@/core/captions';
 import type { Size } from '@/core/frame';
 import { selectedCaptions } from '@/core/selection';
 import type { Caption } from '@/core/types';
@@ -16,6 +18,7 @@ import { findCaptionBoxes, type CaptionBox } from '@/rendering/draw-caption';
 import { useEditorStore } from '@/store/editor-store';
 import { endGesture, startGesture } from '@/store/history';
 import { findBlocks } from './caption-blocks';
+import { TextEditor } from './TextEditor';
 
 /** Distances in pixels of the screen. */
 const DRAG_THRESHOLD = 3;
@@ -80,12 +83,13 @@ function Grid({ position, size }: Placing) {
 }
 
 /**
- * Covers the picture: drags the captions over it and plays or pauses
+ * Covers the picture: drags the captions over it, edits one on a double click and plays or pauses
  * on a click elsewhere.
  */
 export function PositionOverlay({ frame, videoRef, canvasRef, scrollerRef }: Props) {
   const drag = useRef<Drag>(null);
   const [placing, setPlacing] = useState<Placing | null>(null);
+  const [editing, setEditing] = useState<{ caption: Caption; block: Block } | null>(null);
 
   // Another video may open in the middle of a drag, which then never gets its final event.
   useEffect(
@@ -208,16 +212,45 @@ export function PositionOverlay({ frame, videoRef, canvasRef, scrollerRef }: Pro
     finish(event);
   }
 
+  function onDoubleClick(event: MouseEvent<HTMLElement>) {
+    const ctx = canvasRef.current?.getContext('2d');
+    const caption = findBox(event)?.caption;
+    const [block] = ctx && caption ? findBlocks(ctx, frame, [caption]) : [];
+    if (!caption || !block) return;
+    videoRef.current?.pause();
+    setEditing({ caption, block });
+  }
+
   return (
-    <div
-      data-overlay
-      className="absolute inset-0 touch-none"
-      onPointerDown={onPointerDown}
-      onPointerMove={onPointerMove}
-      onPointerUp={onPointerUp}
-      onPointerCancel={finish}
-    >
-      {placing && <Grid {...placing} />}
-    </div>
+    <>
+      <div
+        data-overlay
+        className="absolute inset-0 touch-none"
+        onPointerDown={onPointerDown}
+        onPointerMove={onPointerMove}
+        onPointerUp={onPointerUp}
+        onPointerCancel={finish}
+        onDoubleClick={onDoubleClick}
+      >
+        {placing && <Grid {...placing} />}
+      </div>
+      {editing && (
+        <TextEditor
+          key={editing.caption.id}
+          label="Texto da legenda no vídeo"
+          value={captionText(editing.caption)}
+          onCommit={(text) => useEditorStore.getState().setText(editing.caption.id, text)}
+          onClose={() => setEditing(null)}
+          className="absolute z-10 w-(--width) -translate-1/2 text-center text-base md:text-base"
+          style={
+            {
+              '--width': `min(100% - 1rem, max(14rem, ${percent(editing.block.size.x)}))`,
+              left: `clamp(var(--width) / 2 + 0.5rem, ${percent(editing.block.position.x)}, 100% - var(--width) / 2 - 0.5rem)`,
+              top: percent(editing.block.position.y),
+            } as CSSProperties
+          }
+        />
+      )}
+    </>
   );
 }
