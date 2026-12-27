@@ -109,13 +109,12 @@ O último comando testa a versão de produção no Google Chrome: salvar e reabr
 
 O GitHub Actions roda as mesmas verificações a cada envio.
 
-## Próximas etapas
+## Versões
 
-- [x] **v0.1:** transcrição, edição e SRT
-- [x] **v0.2:** prévia, estilos e exportação em MP4
-- [x] **v0.3:** linha do tempo com forma de onda, desfazer e atalhos
-- [x] **v0.4:** projetos salvos, acessibilidade e testes de ponta a ponta
-- [ ] **v1.0:** vídeo de exemplo para testar com um clique
+- **v0.1:** transcrição, edição e SRT
+- **v0.2:** prévia, estilos e exportação em MP4
+- **v0.3:** linha do tempo com forma de onda, desfazer e atalhos
+- **v1.0:** projetos salvos, acessibilidade e testes de ponta a ponta
 
 ## Licença
 

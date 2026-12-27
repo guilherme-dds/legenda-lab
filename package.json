@@ -1,7 +1,7 @@
 {
   "name": "legenda-lab",
   "private": true,
-  "version": "0.4.0",
+  "version": "1.0.0",
   "description": "Editor de legendas que roda 100% no navegador",
   "license": "MIT",
   "engines": {
