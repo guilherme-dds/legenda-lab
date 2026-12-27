@@ -17,7 +17,7 @@ export type CaptionStyle = {
   outlineColor: string;
   /** From 0 (none) to 1. */
   glow: number;
-  /** Dark shadow under the letters, from 0 (none) to 1. */
+  /** Opacity of the soft shadow behind the text and its glow, from 0 (none) to 1. */
   shadow: number;
   /** Words appear when spoken and leave one at a time at the end. */
   animated: boolean;
@@ -78,7 +78,7 @@ export const STYLE_PRESETS: Record<StylePreset, CaptionStyle> = {
     outline: 0,
     outlineColor: '#000000',
     glow: 0.8,
-    shadow: 0.8,
+    shadow: 0.5,
     animated: true,
     position: { x: 0.5, y: 0.56 },
   },

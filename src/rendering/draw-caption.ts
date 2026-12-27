@@ -8,11 +8,14 @@ import { layoutCaption, LINE_HEIGHT, placeBlock, type CaptionLayout } from './la
 
 type Context2D = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
 
-/** Blur radii as fractions of the font size: a bright halo by the letters and a wide soft one. */
-const GLOW_RADII = [0.25, 1];
-/** Blur and distance below the letters, as fractions of the font size. */
-const SHADOW_BLUR = 0.16;
-const SHADOW_OFFSET = 0.07;
+/**
+ * Blur radii as fractions of the font size: a bright halo by the letters and a faint wide one.
+ * Chosen to follow the fall of the glow measured in a finished edit.
+ */
+const GLOW_RADII = [0.35, 2];
+/** The shadow is a blurred thick outline, so it is even around the letters and between them. */
+const SHADOW_BLUR = 0.75;
+const SHADOW_WIDTH = 0.4;
 
 /**
  * Draws the captions visible at `time` over whatever is on the canvas. The preview and the export
@@ -25,9 +28,19 @@ export function drawCaption(
   style: CaptionStyle,
   time: number,
 ): void {
-  for (const visible of findVisibleCaptions(captions, time, style.animated)) {
-    drawVisible(ctx, frame, visible, style, time);
+  const visible = findVisibleCaptions(captions, time, style.animated);
+  if (visible.length === 0) return;
+  ctx.save();
+  const placed = visible.map((item) => ({ ...item, ...placeCaption(ctx, frame, item, style) }));
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.lineJoin = 'round';
+  // One layer at a time for all the words, or the shadow of one would cover its neighbours, even
+  // the ones of another caption.
+  for (const drawLayer of createLayers(ctx, frame, style)) {
+    for (const caption of placed) drawWords(ctx, caption, style, time, drawLayer);
   }
+  ctx.restore();
 }
 
 type PlacedCaption = CaptionLayout & { left: number; top: number };
@@ -86,68 +99,68 @@ export function findCaptionBoxes(
   return boxes;
 }
 
-function drawVisible(
-  ctx: Context2D,
-  frame: Size,
-  visible: VisibleCaption,
-  style: CaptionStyle,
-  time: number,
-): void {
-  const { caption, until } = visible;
-  ctx.save();
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.lineJoin = 'round';
+/** Draws a word centred at the origin. */
+type DrawLayer = (text: string, color: string, fontSize: number) => void;
 
-  const { words, fontSize, left, top } = placeCaption(ctx, frame, visible, style);
-  ctx.font = canvasFont(style.font, fontSize);
-  ctx.lineWidth = fontSize * style.outline;
-  ctx.strokeStyle = style.outlineColor;
-
-  const spoken = style.highlightColor ? spokenWordIndex(caption, time) : -1;
+/** What a word is made of, from back to front. */
+function createLayers(ctx: Context2D, frame: Size, style: CaptionStyle): DrawLayer[] {
   /** Only the blur lands on the frame. Text drawn along with it would spoil the fading words. */
-  const blurText = (text: string, color: string, radius: number, offset = 0) => {
+  const drawBlur = (color: string, blur: number, draw: (x: number) => void) => {
     const away = frame.width * 2;
-    ctx.fillStyle = color;
     ctx.shadowColor = color;
     ctx.shadowOffsetX = away;
-    ctx.shadowOffsetY = fontSize * offset;
-    ctx.shadowBlur = fontSize * radius;
-    ctx.fillText(text, -away / ctx.getTransform().a, 0);
+    ctx.shadowBlur = blur;
+    draw(-away / ctx.getTransform().a);
   };
-  // One layer at a time, or the outline and glow of a word would cover its neighbours.
-  const layers: ((text: string, color: string) => void)[] = [];
-  if (style.glow > 0) {
-    layers.push((text, color) => {
-      ctx.globalAlpha *= style.glow;
-      for (const radius of GLOW_RADII) blurText(text, color, radius);
-    });
-  }
-  // Over the glow, which would wash it out, and right behind the letters.
+  const layers: DrawLayer[] = [];
+  // Behind the glow: it darkens the picture around the text and the light stays whole.
   if (style.shadow > 0) {
-    layers.push((text) => {
+    layers.push((text, _, fontSize) => {
       ctx.globalAlpha *= style.shadow;
-      blurText(text, '#000000', SHADOW_BLUR, SHADOW_OFFSET);
+      ctx.lineWidth = fontSize * SHADOW_WIDTH;
+      drawBlur('#000000', fontSize * SHADOW_BLUR, (x) => ctx.strokeText(text, x, 0));
     });
   }
-  if (style.outline > 0) layers.push((text) => ctx.strokeText(text, 0, 0));
+  if (style.glow > 0) {
+    layers.push((text, color, fontSize) => {
+      ctx.globalAlpha *= style.glow;
+      for (const radius of GLOW_RADII) {
+        drawBlur(color, fontSize * radius, (x) => ctx.fillText(text, x, 0));
+      }
+    });
+  }
+  if (style.outline > 0) {
+    layers.push((text, _, fontSize) => {
+      ctx.lineWidth = fontSize * style.outline;
+      ctx.strokeStyle = style.outlineColor;
+      ctx.strokeText(text, 0, 0);
+    });
+  }
   layers.push((text, color) => {
     ctx.fillStyle = color;
     ctx.fillText(text, 0, 0);
   });
+  return layers;
+}
 
-  for (const drawLayer of layers) {
-    words.forEach(({ text, x, y }, index) => {
-      const { animated } = style;
-      const { opacity, scale } = animateWord(caption, index, time, { until, animated });
-      if (opacity <= 0) return;
-      ctx.save();
-      ctx.globalAlpha = opacity;
-      ctx.translate(left + x, top + y);
-      ctx.scale(scale, scale);
-      drawLayer(text, (index === spoken && style.highlightColor) || style.color);
-      ctx.restore();
-    });
-  }
-  ctx.restore();
+function drawWords(
+  ctx: Context2D,
+  { caption, until, words, fontSize, left, top }: VisibleCaption & PlacedCaption,
+  style: CaptionStyle,
+  time: number,
+  drawLayer: DrawLayer,
+): void {
+  const { animated } = style;
+  const spoken = style.highlightColor ? spokenWordIndex(caption, time) : -1;
+  ctx.font = canvasFont(style.font, fontSize);
+  words.forEach(({ text, x, y }, index) => {
+    const { opacity, scale } = animateWord(caption, index, time, { until, animated });
+    if (opacity <= 0) return;
+    ctx.save();
+    ctx.globalAlpha = opacity;
+    ctx.translate(left + x, top + y);
+    ctx.scale(scale, scale);
+    drawLayer(text, (index === spoken && style.highlightColor) || style.color, fontSize);
+    ctx.restore();
+  });
 }

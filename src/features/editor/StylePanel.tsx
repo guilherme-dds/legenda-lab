@@ -177,7 +177,7 @@ function TextSection() {
         onChange={(glow) => updateStyle({ glow })}
       />
       <SliderField
-        label="Sombra"
+        label="Opacidade da sombra"
         value={style.shadow}
         max={1}
         onChange={(shadow) => updateStyle({ shadow })}
