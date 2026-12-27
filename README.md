@@ -9,14 +9,15 @@ Editor de legendas para vídeos curtos que roda 100% no navegador. Ele transcrev
 ## O que ele faz
 
 - Transcreve em português ou inglês, com o tempo de cada palavra.
-- Edita texto e tempo, divide, junta e exclui legendas.
+- Edita texto e tempo, divide, junta e exclui legendas. Dois cliques na linha do tempo ou no vídeo abrem o texto ali mesmo.
 - Mostra uma linha do tempo com forma de onda e zoom, onde cada palavra é um bloco: arraste as pontas para mudar quando ela entra ou sai da tela.
-- Posiciona cada legenda arrastando-a sobre o vídeo, com uma grade que encaixa no centro e nos terços.
+- Posiciona cada legenda arrastando-a sobre o vídeo, com uma grade que encaixa no centro e nos terços e zoom para os detalhes.
+- Move várias palavras ou legendas juntas, sem mudar a distância entre elas (`Ctrl` + clique para selecionar).
 - Salva os projetos sozinho no navegador, com uma cópia do vídeo, e guarda seus próprios estilos.
 - Desfaz e refaz qualquer edição. Tudo na edição pode ser feito pelo teclado (tecle `?` para ver os atalhos).
 - Importa e exporta SRT.
 - Muda o quadro para 9:16, 1:1 ou 16:9, cortando ou encaixando o vídeo.
-- Oferece quatro estilos ajustáveis, incluindo palavra destacada e animação com brilho.
+- Oferece quatro estilos ajustáveis, incluindo palavra destacada e animação com brilho e sombra.
 - Exporta um MP4 igual à prévia e copia o áudio sem perda quando o formato permite.
 
 ![Aba de estilos, com formato do quadro, estilos prontos e ajustes de texto](docs/imagens/estilos.png)
@@ -105,7 +106,7 @@ npm run build
 npm run e2e
 ```
 
-O último comando testa a versão de produção no Google Chrome: salvar e reabrir projetos, editar pelo teclado, verificar a acessibilidade e exportar um MP4 de verdade. A transcrição fica de fora, porque baixaria 570 MB a cada execução.
+O último comando testa a versão de produção no Google Chrome: salvar e reabrir projetos, editar pelo mouse e pelo teclado, verificar a acessibilidade e exportar um MP4 de verdade. A transcrição fica de fora, porque baixaria 570 MB a cada execução.
 
 O GitHub Actions roda as mesmas verificações a cada envio.
 
