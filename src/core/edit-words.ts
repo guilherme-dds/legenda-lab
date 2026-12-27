@@ -47,35 +47,38 @@ function findWord(
   return { index, position, caption, word, exits, exit, limits };
 }
 
-/** Writes the new times of the word and fits its caption and the previous one around them. */
-function placeWord(
+/** Writes the new times of the words and fits their captions and the ones before around them. */
+function placeWords(
   captions: readonly Caption[],
-  target: Target,
-  placed: Word,
+  placed: ReadonlyMap<string, Word>,
+  /** Current exits of the captions that change, by caption id. */
+  exits: ReadonlyMap<string, readonly Exit[]>,
   keepExits: boolean,
 ): readonly Caption[] {
-  const { index, position, caption, exits } = target;
-  const next = captions[index + 1];
-  // Once a word is placed by hand the others keep the exit they had, so only one block moves.
-  const words = caption.words.map((word, i) => {
-    if (i === position) return placed;
-    const exit = exits[i];
-    return keepExits && exit ? { ...word, exit } : word;
+  const changed = captions.map((caption) => {
+    const current = exits.get(caption.id);
+    if (!current) return caption;
+    // Once a word is placed by hand the others keep the exit they had, so only one block moves.
+    const words = caption.words.map((word, i) => {
+      const exit = current[i];
+      return placed.get(word.id) ?? (keepExits && exit ? { ...word, exit } : word);
+    });
+    const [first] = words;
+    return {
+      ...caption,
+      words,
+      start: first && placed.has(first.id) ? first.start : caption.start,
+      end: keepExits ? Math.max(...words.map(({ exit }) => exit?.end ?? 0)) : caption.end,
+    };
   });
-  const lastExit = Math.max(...words.map(({ exit }) => exit?.end ?? 0));
-  const changed: Caption = {
-    ...caption,
-    words,
-    start: position === 0 ? placed.start : caption.start,
-    end: keepExits ? Math.min(lastExit, next?.start ?? Infinity) : caption.end,
-  };
-  return captions.map((other, i) => {
-    if (i === index) return changed;
-    if (i !== index - 1 || other.end <= changed.start) return other;
-    // The previous caption was only holding the screen, so it gives way.
-    const end = changed.start;
-    const clipped = other.words.map((word) => (word.end > end ? { ...word, end } : word));
-    return { ...other, words: clipped, end };
+  return changed.map((caption, i) => {
+    const next = changed[i + 1];
+    if (!next || caption.end <= next.start) return caption;
+    if (caption === captions[i] && next === captions[i + 1]) return caption;
+    // It was only holding the screen, so it gives way.
+    const end = next.start;
+    const words = caption.words.map((word) => (word.end > end ? { ...word, end } : word));
+    return { ...caption, words, end };
   });
 }
 
@@ -107,36 +110,59 @@ export function setWordTimes(
   // Without word animation the exits do not depend on the starts, so they can stay automatic.
   const keepExits = options.animated || word.exit !== undefined || end !== exit.end;
   if (keepExits) placed.exit = { start: end - fade, end };
-  return placeWord(captions, target, placed, keepExits);
+  const exits = new Map([[target.caption.id, target.exits]]);
+  return placeWords(captions, new Map([[wordId, placed]]), exits, keepExits);
 }
 
-/** Moves one word in time without changing how long it stays. */
-export function moveWord(
+/**
+ * Moves words in time by the same amount, so the distances between them and how long each one
+ * stays do not change. The first to reach a limit stops them all.
+ */
+export function moveWords(
   captions: readonly Caption[],
-  wordId: string,
-  start: number,
+  wordIds: ReadonlySet<string>,
+  shift: number,
   options: Options,
 ): readonly Caption[] {
-  const target = findWord(captions, wordId, options);
-  if (!target) return captions;
-  const { word, exit, limits } = target;
-  const latest = Math.min(limits.latestStart, limits.latestEnd - (exit.end - word.start));
-  const shift = clamp(start, limits.earliestStart, latest) - word.start;
-  if (shift === 0) return captions;
-  const placed: Word = {
-    ...word,
-    start: word.start + shift,
-    end: word.end + shift,
-    exit: { start: exit.start + shift, end: exit.end + shift },
-  };
-  return placeWord(captions, target, placed, true);
+  const targets = [...wordIds].flatMap((id) => findWord(captions, id, options) ?? []);
+  const moves = (word: Word | undefined) => word !== undefined && wordIds.has(word.id);
+  let earliest = -Infinity;
+  let latest = Infinity;
+  for (const { index, position, caption, word, exit, limits } of targets) {
+    const next = captions[index + 1];
+    // A neighbour that moves along is not in the way.
+    if (!moves(caption.words[position - 1] ?? captions[index - 1]?.words.at(-1))) {
+      earliest = Math.max(earliest, limits.earliestStart - word.start);
+    }
+    if (!moves(caption.words[position + 1] ?? next?.words[0])) {
+      latest = Math.min(latest, limits.latestStart - word.start);
+    }
+    if (!next?.words.every(moves)) latest = Math.min(latest, limits.latestEnd - exit.end);
+  }
+  const allowed = clamp(shift, Math.min(earliest, 0), Math.max(latest, 0));
+  if (targets.length === 0 || allowed === 0) return captions;
+
+  const placed = targets.map(({ word, exit }): [string, Word] => [
+    word.id,
+    {
+      ...word,
+      start: word.start + allowed,
+      end: word.end + allowed,
+      exit: { start: exit.start + allowed, end: exit.end + allowed },
+    },
+  ]);
+  const exits = new Map(targets.map(({ caption, exits }) => [caption.id, exits]));
+  return placeWords(captions, new Map(placed), exits, true);
 }
 
-/** Removes one word; the caption goes with its last one. */
-export function removeWord(captions: readonly Caption[], wordId: string): readonly Caption[] {
-  if (!captions.some(({ words }) => words.some(({ id }) => id === wordId))) return captions;
+/** Removes words; a caption goes with its last one. */
+export function removeWords(
+  captions: readonly Caption[],
+  wordIds: ReadonlySet<string>,
+): readonly Caption[] {
+  if (!captions.some(({ words }) => words.some(({ id }) => wordIds.has(id)))) return captions;
   return captions.flatMap((caption) => {
-    const words = caption.words.filter(({ id }) => id !== wordId);
+    const words = caption.words.filter(({ id }) => !wordIds.has(id));
     if (words.length === caption.words.length) return [caption];
     const [first] = words;
     return first ? [{ ...caption, words, start: Math.max(caption.start, first.start) }] : [];

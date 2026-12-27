@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { dragPosition, keepInside, setCaptionPosition } from './caption-position';
+import {
+  dragPosition,
+  keepInside,
+  moveBlocks,
+  setCaptionPositions,
+  surround,
+} from './caption-position';
 import type { Caption } from './types';
 
 const base = {
@@ -29,17 +35,39 @@ it('centres what is too big to fit', () => {
   expect(keepInside(0.1, 0.98)).toBe(0.5);
 });
 
-describe('setCaptionPosition', () => {
+describe('blocks moved together', () => {
+  const blocks = [
+    { id: 'a', position: { x: 0.5, y: 0.5 }, size: { x: 0.4, y: 0.1 } },
+    { id: 'b', position: { x: 0.6, y: 0.6 }, size: { x: 0.6, y: 0.1 } },
+  ];
+
+  it('finds the area around them', () => {
+    const { position, size } = surround(blocks);
+    expect([position.x, position.y, size.x, size.y].map((n) => Number(n.toFixed(6)))).toEqual([
+      0.6, 0.55, 0.6, 0.2,
+    ]);
+  });
+
+  it('keeps the distance between them', () => {
+    const moved = moveBlocks(blocks, { x: 0.5, y: 0.35 });
+    expect(moved.get('a')?.x).toBeCloseTo(0.4);
+    expect(moved.get('a')?.y).toBeCloseTo(0.3);
+    expect(moved.get('b')?.x).toBeCloseTo(0.5);
+    expect(moved.get('b')?.y).toBeCloseTo(0.4);
+  });
+});
+
+describe('setCaptionPositions', () => {
   const captions: Caption[] = ['a', 'b'].map((id) => ({ id, words: [], start: 0, end: 1 }));
 
   it('changes one caption and gives the usual place back', () => {
-    const moved = setCaptionPosition(captions, 'a', { x: 0.3, y: 0.4 });
+    const moved = setCaptionPositions(captions, new Map([['a', { x: 0.3, y: 0.4 }]]));
     expect(moved.map(({ position }) => position)).toEqual([{ x: 0.3, y: 0.4 }, undefined]);
-    expect(setCaptionPosition(moved, 'a', null)[0]?.position).toBeUndefined();
+    expect(setCaptionPositions(moved, new Map([['a', null]]))[0]?.position).toBeUndefined();
   });
 
   it('returns the same array when nothing changes', () => {
-    expect(setCaptionPosition(captions, 'a', null)).toBe(captions);
-    expect(setCaptionPosition(captions, 'x', { x: 0, y: 0 })).toBe(captions);
+    expect(setCaptionPositions(captions, new Map([['a', null]]))).toBe(captions);
+    expect(setCaptionPositions(captions, new Map([['x', { x: 0, y: 0 }]]))).toBe(captions);
   });
 });

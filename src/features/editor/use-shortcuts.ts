@@ -4,7 +4,7 @@ import { stepFrames } from '@/core/time';
 import { togglePlay } from '@/lib/video';
 import { useEditorStore } from '@/store/editor-store';
 import { endGesture, startGesture } from '@/store/history';
-import { nudgeCaption, selectNeighbourWord, setEdgeAt } from './keyboard-edits';
+import { nudgeCaptions, selectNeighbourWord, setEdgeAt } from './keyboard-edits';
 
 const TEXT_FIELDS = 'textarea, select, input:not([type=checkbox], [type=color])';
 const SLIDERS = '[role=slider]:not([data-seek])';
@@ -20,7 +20,7 @@ function belongsToFocus(event: KeyboardEvent, focusedByPointer: boolean): boolea
   return !focusedByPointer && target.closest('button, input') !== null;
 }
 
-/** How far a key press moves the caption, as a fraction of the frame. */
+/** How far a key press moves the captions, as a fraction of the frame. */
 const NUDGE = 0.01;
 const NUDGES: Record<string, [number, number]> = {
   arrowleft: [-NUDGE, 0],
@@ -67,7 +67,7 @@ export function useShortcuts(
           // Holding the key is one undo step, as a drag is.
           if (!nudging) startGesture(useEditorStore.getState());
           nudging = true;
-          nudgeCaption(...NUDGES[key]);
+          nudgeCaptions(...NUDGES[key]);
         } else return false;
         return true;
       }

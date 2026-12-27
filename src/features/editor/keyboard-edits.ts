@@ -1,7 +1,8 @@
-import { keepInside } from '@/core/caption-position';
+import { keepInside, moveBlocks, surround } from '@/core/caption-position';
 import { outputSize } from '@/core/frame';
-import { findCaptionBoxes } from '@/rendering/draw-caption';
+import { selectedCaptions } from '@/core/selection';
 import { useEditorStore } from '@/store/editor-store';
+import { findBlocks } from './caption-blocks';
 
 /** Caption the keyboard acts on: the selected one, or else the one at the playhead. */
 function currentCaption() {
@@ -33,19 +34,20 @@ export function setEdgeAt(edge: 'start' | 'end', time: number): void {
   if (caption) setTimes(caption.id, { [edge]: time });
 }
 
-/** Moves the caption over the video by fractions of the frame. */
-export function nudgeCaption(dx: number, dy: number): void {
-  const { framing, setPosition, style, video } = useEditorStore.getState();
-  const caption = currentCaption();
+/** Moves the selected captions over the video by fractions of the frame. */
+export function nudgeCaptions(dx: number, dy: number): void {
+  const state = useEditorStore.getState();
+  const { captions, framing, setPositions, video } = state;
+  const selected = selectedCaptions(captions, state);
+  const current = currentCaption();
+  const targets = selected.length > 0 || !current ? selected : [current];
   const ctx = new OffscreenCanvas(1, 1).getContext('2d');
-  if (!caption || !video || !ctx) return;
-  const frame = outputSize(video.size, framing.format);
-  const [box] = findCaptionBoxes(ctx, frame, [caption], style, caption.start);
-  if (!box) return;
-  const width = box.width / frame.width;
-  const height = box.height / frame.height;
-  setPosition(caption.id, {
-    x: keepInside(box.left / frame.width + width / 2 + dx, width),
-    y: keepInside(box.top / frame.height + height / 2 + dy, height),
-  });
+  if (targets.length === 0 || !video || !ctx) return;
+  const blocks = findBlocks(ctx, outputSize(video.size, framing.format), targets);
+  const { position, size } = surround(blocks);
+  const centre = {
+    x: keepInside(position.x + dx, size.x),
+    y: keepInside(position.y + dy, size.y),
+  };
+  setPositions(moveBlocks(blocks, centre));
 }

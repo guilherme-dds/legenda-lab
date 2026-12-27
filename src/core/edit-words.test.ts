@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { captionUntil, findVisibleCaptions } from './caption-flow';
-import { moveWord, removeWord, setWordTimes } from './edit-words';
+import { moveWords, removeWords, setWordTimes } from './edit-words';
 import type { Caption } from './types';
 import { animateWord, wordExit } from './word-animation';
 
@@ -85,26 +85,63 @@ describe('setWordTimes', () => {
   });
 });
 
-describe('moveWord', () => {
+const move = (ids: string[], shift: number, list: readonly Caption[] = captions) =>
+  moveWords(list, new Set(ids), shift, glow);
+
+describe('moveWords', () => {
   it('keeps the time on screen', () => {
     const [start = 0, end = 0] = spans(captions)[0]?.[1] ?? [];
-    expect(spans(moveWord(captions, 'a1', start + 0.5, glow))[0]?.[1]).toEqual([
-      start + 0.5,
-      Number((end + 0.5).toFixed(3)),
-    ]);
+    expect(spans(move(['a1'], 0.5))[0]?.[1]).toEqual([start + 0.5, Number((end + 0.5).toFixed(3))]);
   });
 
   it('stops at the limits', () => {
-    expect(spans(moveWord(captions, 'a1', 50, glow))[0]?.[1]?.[0]).toBe(2);
-    expect(spans(moveWord(captions, 'c0', 50, glow))[2]).toEqual([[11, 12]]);
+    expect(spans(move(['a1'], 50))[0]?.[1]?.[0]).toBe(2);
+    expect(spans(move(['c0'], 50))[2]).toEqual([[11, 12]]);
+  });
+
+  it('keeps the distance between words, even of different captions', () => {
+    const before = spans(captions);
+    const after = spans(move(['a2', 'b0'], 0.4));
+    for (const [caption, word] of [
+      [0, 2],
+      [1, 0],
+    ] as const) {
+      const [start = 0, end = 0] = before[caption]?.[word] ?? [];
+      expect(after[caption]?.[word]?.[0]).toBeCloseTo(start + 0.4);
+      expect(after[caption]?.[word]?.[1]).toBeCloseTo(end + 0.4);
+    }
+    expect(after[0]?.slice(0, 2)).toEqual(before[0]?.slice(0, 2));
+    expect(after[1]?.[1]).toEqual(before[1]?.[1]);
+  });
+
+  it('stops every word when the first one reaches a limit', () => {
+    const moved = move(['a1', 'a2', 'b0'], -50);
+    expect(moved[0]?.words.map(({ start }) => start)).toEqual([0, 0, 1]);
+    expect(moved[1]?.start).toBe(3);
+    expect(moved[0]?.end).toBeLessThanOrEqual(3);
+  });
+
+  it('moves whole captions without changing their order or gaps', () => {
+    const moved = move(['a0', 'a1', 'a2', 'b0', 'b1'], 1);
+    expect(moved.map(({ start }) => start)).toEqual([1, 5, 9]);
+    expect(moved[2]).toBe(captions[2]);
+  });
+
+  it('returns the same array when nothing moves', () => {
+    expect(move(['a0', 'a1'], -1)).toBe(captions);
+    expect(move(['x'], 1)).toBe(captions);
+    expect(move([], 1)).toBe(captions);
   });
 });
 
-describe('removeWord', () => {
-  it('removes the caption with its last word', () => {
-    expect(removeWord(captions, 'a0')[0]?.words).toHaveLength(2);
-    expect(removeWord(captions, 'a0')[0]?.start).toBe(1);
-    expect(removeWord(captions, 'c0')).toHaveLength(2);
-    expect(removeWord(captions, 'x')).toBe(captions);
+describe('removeWords', () => {
+  const remove = (...ids: string[]) => removeWords(captions, new Set(ids));
+
+  it('removes a caption with its last word', () => {
+    expect(remove('a0')[0]?.words).toHaveLength(2);
+    expect(remove('a0')[0]?.start).toBe(1);
+    expect(remove('c0')).toHaveLength(2);
+    expect(remove('a1', 'b0', 'b1').map(({ words }) => words.length)).toEqual([2, 1]);
+    expect(remove('x')).toBe(captions);
   });
 });

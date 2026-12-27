@@ -29,17 +29,45 @@ export function dragPosition({ target, size, tolerance, usual }: Drag): Position
   return { x: place('x'), y: place('y') };
 }
 
-/** Gives a caption its own position, or takes it away so that it follows the style again. */
-export function setCaptionPosition(
-  captions: readonly Caption[],
-  id: string,
-  position: Position | null,
-): readonly Caption[] {
-  const current = captions.find((caption) => caption.id === id);
-  if (!current) return captions;
-  const { x, y } = current.position ?? {};
-  if (x === position?.x && y === position?.y) return captions;
-  return captions.map((caption) =>
-    caption.id === id ? { ...caption, position: position ?? undefined } : caption,
+/** What a caption takes of the frame, in fractions of it. */
+export type Block = { id: string; position: Position; size: Position };
+
+/** Smallest area around all the blocks. */
+export function surround(blocks: readonly Block[]): Omit<Block, 'id'> {
+  const span = (axis: 'x' | 'y') => {
+    const low = Math.min(...blocks.map(({ position, size }) => position[axis] - size[axis] / 2));
+    const high = Math.max(...blocks.map(({ position, size }) => position[axis] + size[axis] / 2));
+    return { centre: (low + high) / 2, size: high - low };
+  };
+  const x = span('x');
+  const y = span('y');
+  return { position: { x: x.centre, y: y.centre }, size: { x: x.size, y: y.size } };
+}
+
+/** New positions that put the middle of the blocks at `centre` and keep them as far apart. */
+export function moveBlocks(blocks: readonly Block[], centre: Position): Map<string, Position> {
+  const { position: from } = surround(blocks);
+  return new Map(
+    blocks.map(({ id, position }) => [
+      id,
+      { x: centre.x + (position.x - from.x), y: centre.y + (position.y - from.y) },
+    ]),
   );
+}
+
+/** Gives captions their own position, or takes it away so that they follow the style again. */
+export function setCaptionPositions(
+  captions: readonly Caption[],
+  positions: ReadonlyMap<string, Position | null>,
+): readonly Caption[] {
+  let changed = false;
+  const placed = captions.map((caption) => {
+    const position = positions.get(caption.id);
+    if (position === undefined) return caption;
+    const { x, y } = caption.position ?? {};
+    if (x === position?.x && y === position?.y) return caption;
+    changed = true;
+    return { ...caption, position: position ?? undefined };
+  });
+  return changed ? placed : captions;
 }

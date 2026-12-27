@@ -23,8 +23,12 @@ type Edge = 'start' | 'end';
 type Drag = {
   x: number;
   wordId: string;
+  /** Words that move along, which include the dragged one. */
+  group: ReadonlySet<string>;
   edge: Edge | null;
   wholeCaption: boolean;
+  /** Began by adding to the selection, so a click must leave it as it is. */
+  adding: boolean;
   start: number;
   end: number;
   moved: boolean;
@@ -53,7 +57,13 @@ const WordStairs = memo(function WordStairs(props: StairsProps) {
   const activeWordId = useEditorStore((state) => (active ? state.activeWordId : null));
   const selected = useEditorStore((state) => state.selectedCaptionId === caption.id);
   const selectedWordId = useEditorStore((state) => (selected ? state.selectedWordId : null));
-  const { move, moveWord, select, setWordTimes } = useEditorStore.getState();
+  // Null for the captions out of the group, so changing it only renders the ones in it.
+  const group = useEditorStore(({ groupWordIds }) =>
+    groupWordIds.size > 0 && caption.words.some(({ id }) => groupWordIds.has(id))
+      ? groupWordIds
+      : null,
+  );
+  const { move, moveWords, select, setWordTimes, toggleSelected } = useEditorStore.getState();
   const drag = useRef<Drag>(null);
 
   // Blocks that disappear in the middle of a drag never get the final pointer event.
@@ -71,17 +81,30 @@ const WordStairs = memo(function WordStairs(props: StairsProps) {
     const word = caption.words[index];
     if (event.button !== 0 || !block || !word) return;
     event.stopPropagation();
+    const adding = event.ctrlKey || event.metaKey;
+    const wholeCaption = event.shiftKey && !adding;
+    if (adding) {
+      toggleSelected(event.shiftKey ? caption.words.map(({ id }) => id) : [word.id]);
+      const { groupWordIds, selectedWordId } = useEditorStore.getState();
+      if (!groupWordIds.has(word.id) && selectedWordId !== word.id) return;
+    } else if (wholeCaption) {
+      select(caption.id);
+    } else if (!group?.has(word.id)) {
+      select(caption.id, word.id);
+    }
+    const { groupWordIds } = useEditorStore.getState();
     block.setPointerCapture(event.pointerId);
     drag.current = {
       x: event.clientX,
       wordId: word.id,
-      edge: (target.dataset.edge as Edge | undefined) ?? null,
-      wholeCaption: event.shiftKey,
-      start: event.shiftKey ? caption.start : word.start,
-      end: event.shiftKey ? caption.end : wordExit(caption, index, until, animated).end,
+      group: groupWordIds.has(word.id) ? groupWordIds : new Set([word.id]),
+      edge: (!event.shiftKey && !adding && (target.dataset.edge as Edge | undefined)) || null,
+      wholeCaption,
+      adding,
+      start: wholeCaption ? caption.start : word.start,
+      end: wholeCaption ? caption.end : wordExit(caption, index, until, animated).end,
       moved: false,
     };
-    select(caption.id, event.shiftKey ? undefined : word.id);
   }
 
   function onPointerMove(event: PointerEvent) {
@@ -93,17 +116,17 @@ const WordStairs = memo(function WordStairs(props: StairsProps) {
       current.moved = true;
       startGesture(useEditorStore.getState());
     }
-    const { edge, end, start, wholeCaption, wordId } = current;
+    const { edge, end, group, start, wholeCaption, wordId } = current;
     const shift = distance / pixelsPerSecond;
     const targets = [videoRef.current?.currentTime ?? 0];
     const tolerance = SNAP_DISTANCE / pixelsPerSecond;
-    if (edge && !wholeCaption) {
+    if (edge) {
       setWordTimes(wordId, { [edge]: snapTo(current[edge] + shift, targets, tolerance) });
       return;
     }
     const snapped = snapBlock(start + shift, end - start, targets, tolerance);
     if (wholeCaption) move(caption.id, snapped);
-    else moveWord(wordId, snapped);
+    else moveWords(group, snapped - start);
   }
 
   function finish() {
@@ -114,11 +137,14 @@ const WordStairs = memo(function WordStairs(props: StairsProps) {
   function onPointerUp() {
     const current = drag.current;
     const time = videoRef.current?.currentTime ?? 0;
-    if (current && !current.moved && (time < current.start || time >= current.end)) {
-      onSeek(current.start);
+    if (current && !current.moved && !current.adding) {
+      if (!current.wholeCaption) select(caption.id, current.wordId);
+      if (time < current.start || time >= current.end) onSeek(current.start);
     }
     finish();
   }
+
+  const bottomOf = (index: number) => `${(((base + index) % rows) * 100) / rows}%`;
 
   if (pixelsPerSecond < MIN_WORD_ZOOM) {
     return (
@@ -148,7 +174,9 @@ const WordStairs = memo(function WordStairs(props: StairsProps) {
       {caption.words.map((word, index) => {
         const exit = wordExit(caption, index, until, animated);
         const width = (exit.end - word.start) * pixelsPerSecond;
-        const picked = selected && (selectedWordId === null || selectedWordId === word.id);
+        const picked = group
+          ? group.has(word.id)
+          : selected && (selectedWordId === null || selectedWordId === word.id);
         const lit = picked || word.id === activeWordId;
         return (
           <div
@@ -164,7 +192,7 @@ const WordStairs = memo(function WordStairs(props: StairsProps) {
               left: word.start * pixelsPerSecond,
               width,
               height: `${100 / rows}%`,
-              bottom: `${(((base + index) % rows) * 100) / rows}%`,
+              bottom: bottomOf(index),
             }}
           >
             {width >= MIN_TEXT_WIDTH && (

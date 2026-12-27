@@ -78,7 +78,12 @@ export function VideoPreview({ video, videoRef }: Props) {
             height={frame.height}
             className="pointer-events-none absolute inset-0 size-full"
           />
-          <PositionOverlay frame={frame} videoRef={videoRef} canvasRef={canvasRef} />
+          <PositionOverlay
+            frame={frame}
+            videoRef={videoRef}
+            canvasRef={canvasRef}
+            scrollerRef={scrollerRef}
+          />
         </div>
       </div>
       <PreviewZoomBar zoom={zoom} zoomBy={zoomBy} />

@@ -1,26 +1,46 @@
-import { useEffect, useRef, useState, type PointerEvent, type RefObject } from 'react';
-import { dragPosition, GRID } from '@/core/caption-position';
+import {
+  useEffect,
+  useRef,
+  useState,
+  type MouseEvent,
+  type PointerEvent,
+  type RefObject,
+} from 'react';
+import { dragPosition, GRID, moveBlocks, surround, type Block } from '@/core/caption-position';
 import type { Size } from '@/core/frame';
-import type { Position } from '@/core/types';
+import { selectedCaptions } from '@/core/selection';
+import type { Caption } from '@/core/types';
 import { togglePlay } from '@/lib/video';
 import { cn } from '@/lib/utils';
 import { findCaptionBoxes, type CaptionBox } from '@/rendering/draw-caption';
 import { useEditorStore } from '@/store/editor-store';
 import { endGesture, startGesture } from '@/store/history';
+import { findBlocks } from './caption-blocks';
 
 /** Distances in pixels of the screen. */
 const DRAG_THRESHOLD = 3;
 const SNAP_DISTANCE = 8;
 const GRAB_MARGIN = 8;
 
-type Drag = { x: number; y: number; box: CaptionBox; moved: boolean };
-/** The dragged block as fractions of the frame; its position is the centre. */
-type Placing = { position: Position; size: Position };
+type Drag = {
+  x: number;
+  y: number;
+  /** Null when the drag began outside the captions, which moves a zoomed picture. */
+  caption: Caption | null;
+  /** Where the zoomed picture was scrolled to. */
+  scroll: { left: number; top: number };
+  /** Everything that moves along, once the drag starts. */
+  blocks: Block[];
+  moved: boolean;
+};
+/** The area being dragged. */
+type Placing = Omit<Block, 'id'>;
 
 type Props = {
   frame: Size;
   videoRef: RefObject<HTMLVideoElement | null>;
   canvasRef: RefObject<HTMLCanvasElement | null>;
+  scrollerRef: RefObject<HTMLElement | null>;
 };
 
 const percent = (fraction: number) => `${fraction * 100}%`;
@@ -59,20 +79,23 @@ function Grid({ position, size }: Placing) {
   );
 }
 
-/** Covers the picture: drags the captions over it and plays or pauses on a click elsewhere. */
-export function PositionOverlay({ frame, videoRef, canvasRef }: Props) {
+/**
+ * Covers the picture: drags the captions over it and plays or pauses
+ * on a click elsewhere.
+ */
+export function PositionOverlay({ frame, videoRef, canvasRef, scrollerRef }: Props) {
   const drag = useRef<Drag>(null);
   const [placing, setPlacing] = useState<Placing | null>(null);
 
   // Another video may open in the middle of a drag, which then never gets its final event.
   useEffect(
     () => () => {
-      if (drag.current?.moved) endGesture();
+      if (drag.current?.moved && drag.current.caption) endGesture();
     },
     [],
   );
 
-  function findBox(event: PointerEvent<HTMLElement>): CaptionBox | undefined {
+  function findBox(event: MouseEvent<HTMLElement>): CaptionBox | undefined {
     const ctx = canvasRef.current?.getContext('2d');
     const { captions, style, task } = useEditorStore.getState();
     if (!ctx || task) return undefined;
@@ -94,10 +117,32 @@ export function PositionOverlay({ frame, videoRef, canvasRef }: Props) {
 
   function onPointerDown(event: PointerEvent<HTMLElement>) {
     if (event.button !== 0) return;
-    const box = findBox(event);
-    if (!box) return;
+    const caption = findBox(event)?.caption ?? null;
     event.currentTarget.setPointerCapture(event.pointerId);
-    drag.current = { x: event.clientX, y: event.clientY, box, moved: false };
+    drag.current = {
+      x: event.clientX,
+      y: event.clientY,
+      caption,
+      scroll: {
+        left: scrollerRef.current?.scrollLeft ?? 0,
+        top: scrollerRef.current?.scrollTop ?? 0,
+      },
+      blocks: [],
+      moved: false,
+    };
+  }
+
+  /** What moves with `caption`: the whole selection when it is part of it. */
+  function startDrag(caption: Caption): Block[] {
+    const ctx = canvasRef.current?.getContext('2d');
+    const state = useEditorStore.getState();
+    const selected = selectedCaptions(state.captions, state);
+    const together = selected.some(({ id }) => id === caption.id);
+    if (!together) state.select(caption.id);
+    // Playing on would take the caption away from under the pointer.
+    videoRef.current?.pause();
+    startGesture(state);
+    return ctx ? findBlocks(ctx, frame, together ? selected : [caption]) : [];
   }
 
   function onPointerMove(event: PointerEvent<HTMLElement>) {
@@ -108,44 +153,58 @@ export function PositionOverlay({ frame, videoRef, canvasRef }: Props) {
     }
     const dx = event.clientX - current.x;
     const dy = event.clientY - current.y;
-    const { box } = current;
-    const { select, setPosition, style } = useEditorStore.getState();
+    const { caption } = current;
+    if (!caption) {
+      pan(current, event);
+      return;
+    }
     if (!current.moved) {
       if (Math.hypot(dx, dy) < DRAG_THRESHOLD) return;
       current.moved = true;
       event.currentTarget.style.cursor = 'grabbing';
-      // Playing on would take the caption away from under the pointer.
-      videoRef.current?.pause();
-      select(box.caption.id);
-      startGesture(useEditorStore.getState());
+      current.blocks = startDrag(caption);
     }
     const rect = event.currentTarget.getBoundingClientRect();
-    const size = { x: box.width / frame.width, y: box.height / frame.height };
+    const { position: from, size } = surround(current.blocks);
+    const { setPositions, style } = useEditorStore.getState();
     const position = dragPosition({
-      target: {
-        x: box.left / frame.width + size.x / 2 + dx / rect.width,
-        y: box.top / frame.height + size.y / 2 + dy / rect.height,
-      },
+      target: { x: from.x + dx / rect.width, y: from.y + dy / rect.height },
       size,
       tolerance: { x: SNAP_DISTANCE / rect.width, y: SNAP_DISTANCE / rect.height },
       usual: style.position,
     });
-    setPosition(box.caption.id, position);
+    setPositions(moveBlocks(current.blocks, position));
     setPlacing({ position, size });
   }
 
+  function pan(current: Drag, event: PointerEvent<HTMLElement>) {
+    const scroller = scrollerRef.current;
+    if (!scroller) return;
+    const dx = event.clientX - current.x;
+    const dy = event.clientY - current.y;
+    const zoomed =
+      scroller.scrollWidth > scroller.clientWidth || scroller.scrollHeight > scroller.clientHeight;
+    if (!zoomed || (!current.moved && Math.hypot(dx, dy) < DRAG_THRESHOLD)) return;
+    current.moved = true;
+    event.currentTarget.style.cursor = 'grabbing';
+    // From the start of the drag, because scrolling rounds and the errors would add up.
+    scroller.scrollTo(current.scroll.left - dx, current.scroll.top - dy);
+  }
+
   function finish(event: PointerEvent<HTMLElement>) {
-    if (drag.current?.moved) endGesture();
+    if (drag.current?.moved && drag.current.caption) endGesture();
     drag.current = null;
     event.currentTarget.style.cursor = '';
     setPlacing(null);
   }
 
   function onPointerUp(event: PointerEvent<HTMLElement>) {
-    if (event.button !== 0) return;
     const current = drag.current;
-    if (!current) togglePlay(videoRef.current);
-    else if (!current.moved) useEditorStore.getState().select(current.box.caption.id);
+    if (event.button !== 0 || !current) return;
+    if (!current.moved) {
+      if (current.caption) useEditorStore.getState().select(current.caption.id);
+      else togglePlay(videoRef.current);
+    }
     finish(event);
   }
 
