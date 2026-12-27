@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatAgo, formatBytes } from './format';
+import { formatAgo, formatBytes, formatPercent, parseColor, parsePercent } from './format';
 
 it.each([
   [0, '0 B'],
@@ -28,4 +28,15 @@ describe('formatAgo', () => {
   it('accepts a clock that went back', () => {
     expect(minutes(-10)).toBe('agora');
   });
+});
+
+it('reads percentages the way people type them', () => {
+  for (const text of ['4,3%', '4.3', ' 4,3 % ']) expect(parsePercent(text)).toBeCloseTo(0.043);
+  expect(parsePercent(formatPercent(0.725))).toBeCloseTo(0.725);
+  for (const text of ['', '%', 'dez', '1,2,3']) expect(parsePercent(text)).toBeNull();
+});
+
+it('reads colours with or without the hash, in the short form too', () => {
+  for (const text of ['#FFDD33', 'ffdd33', '#fd3 ']) expect(parseColor(text)).toBe('#ffdd33');
+  for (const text of ['', 'red', '#ffdd3']) expect(parseColor(text)).toBeNull();
 });

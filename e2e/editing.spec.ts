@@ -118,3 +118,37 @@ test('captions picked together move over the video as one', async ({ page }) => 
   await page.keyboard.press('Control+ArrowUp');
   await expect(page.getByText('Posição própria')).toHaveCount(2);
 });
+
+test('style values can be typed', async ({ page }) => {
+  await openVideoWithCaptions(page);
+  await page.getByRole('tab', { name: 'Estilo' }).click();
+  await page.getByRole('radio', { name: 'Glow' }).click();
+  const field = (name: string) => page.getByRole('textbox', { name: new RegExp(`^${name}, `) });
+  const shadow = field('Opacidade da sombra');
+  await expect(shadow).toHaveValue('50%');
+
+  await shadow.click();
+  await page.keyboard.type('32,5');
+  await page.keyboard.press('Enter');
+  await expect(shadow).toHaveValue('32,5%');
+  await expect(page.getByRole('slider', { name: 'Opacidade da sombra' })).toHaveAttribute(
+    'aria-valuenow',
+    '0.325',
+  );
+
+  // Past the limit it stops there, and what is not a number changes nothing.
+  await shadow.fill('300');
+  await shadow.press('Enter');
+  await expect(shadow).toHaveValue('100%');
+  await shadow.fill('muito');
+  await shadow.press('Enter');
+  await expect(shadow).toHaveValue('100%');
+
+  await field('Cor').fill('FD3');
+  await field('Cor').press('Enter');
+  await expect(field('Cor')).toHaveValue('#ffdd33');
+  await page.keyboard.press('Control+z');
+  await expect(field('Cor')).toHaveValue('#ffffff');
+  await page.keyboard.press('Control+z');
+  await expect(shadow).toHaveValue('32,5%');
+});

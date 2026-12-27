@@ -17,7 +17,7 @@ Editor de legendas para vídeos curtos que roda 100% no navegador. Ele transcrev
 - Desfaz e refaz qualquer edição. Tudo na edição pode ser feito pelo teclado (tecle `?` para ver os atalhos).
 - Importa e exporta SRT.
 - Muda o quadro para 9:16, 1:1 ou 16:9, cortando ou encaixando o vídeo.
-- Oferece quatro estilos ajustáveis, incluindo palavra destacada e animação com brilho e sombra.
+- Oferece quatro estilos com ajustes por controle deslizante ou digitando o valor, incluindo palavra destacada e animação com brilho e sombra.
 - Exporta um MP4 igual à prévia e copia o áudio sem perda quando o formato permite.
 
 ![Aba de estilos, com formato do quadro, estilos prontos e ajustes de texto](docs/imagens/estilos.png)

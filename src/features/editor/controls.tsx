@@ -1,7 +1,9 @@
 import { useRef, type ReactNode } from 'react';
 import { Slider } from '@/components/ui/slider';
+import { formatPercent, parseColor, parsePercent } from '@/core/format';
 import { useEditorStore } from '@/store/editor-store';
 import { endGesture, isGestureActive, startGesture } from '@/store/history';
+import { DraftInput } from './DraftInput';
 
 export function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -27,11 +29,11 @@ function startSliderDrag() {
   window.addEventListener('pointercancel', endGesture, { once: true });
 }
 
-/** Slider for a fraction, shown as a percentage. */
+/** Slider for a fraction, with a field to type it as a percentage. */
 export function SliderField({ label, value, min = 0, max, onChange }: SliderFieldProps) {
-  const text = `${Number((value * 100).toFixed(1)).toLocaleString('pt-BR')}%`;
+  const text = formatPercent(value);
   return (
-    <div className="grid grid-cols-[6.5rem_1fr_3rem] items-center gap-3 text-sm">
+    <div className="grid grid-cols-[6.5rem_1fr_3.5rem] items-center gap-3 text-sm">
       <span className="text-muted-foreground">{label}</span>
       <Slider
         onPointerDown={startSliderDrag}
@@ -45,7 +47,12 @@ export function SliderField({ label, value, min = 0, max, onChange }: SliderFiel
           if (next !== undefined) onChange(next);
         }}
       />
-      <span className="text-right text-xs tabular-nums">{text}</span>
+      <DraftInput
+        label={`${label}, valor em porcentagem`}
+        text={text}
+        parse={parsePercent}
+        onCommit={(typed) => onChange(Math.max(min, Math.min(typed, max)))}
+      />
     </div>
   );
 }
@@ -66,14 +73,21 @@ export function ColorField({ label, value, onChange }: ColorFieldProps) {
   }
 
   return (
-    <label className="grid grid-cols-[6.5rem_1fr] items-center gap-3 text-sm">
+    <div className="grid grid-cols-[6.5rem_1fr_5rem] items-center gap-3 text-sm">
       <span className="text-muted-foreground">{label}</span>
       <input
         type="color"
+        aria-label={label}
         value={value}
         onChange={(event) => change(event.target.value)}
         className="h-7 w-12 cursor-pointer rounded-md border border-input bg-transparent p-0.5 outline-none focus-visible:ring-2 focus-visible:ring-ring"
       />
-    </label>
+      <DraftInput
+        label={`${label}, código da cor`}
+        text={value}
+        parse={parseColor}
+        onCommit={onChange}
+      />
+    </div>
   );
 }
