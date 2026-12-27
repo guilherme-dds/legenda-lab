@@ -3,6 +3,8 @@ import { findCaptionAt } from '@/core/captions';
 import { stepFrames } from '@/core/time';
 import { togglePlay } from '@/lib/video';
 import { useEditorStore } from '@/store/editor-store';
+import { endGesture, startGesture } from '@/store/history';
+import { nudgeCaption, selectNeighbourWord, setEdgeAt } from './keyboard-edits';
 
 const TEXT_FIELDS = 'textarea, select, input:not([type=checkbox], [type=color])';
 const SLIDERS = '[role=slider]:not([data-seek])';
@@ -17,6 +19,15 @@ function belongsToFocus(event: KeyboardEvent, focusedByPointer: boolean): boolea
   // A button reached with Tab keeps its keys; one left focused by a click does not.
   return !focusedByPointer && target.closest('button, input') !== null;
 }
+
+/** How far a key press moves the caption, as a fraction of the frame. */
+const NUDGE = 0.01;
+const NUDGES: Record<string, [number, number]> = {
+  arrowleft: [-NUDGE, 0],
+  arrowright: [NUDGE, 0],
+  arrowup: [0, -NUDGE],
+  arrowdown: [0, NUDGE],
+};
 
 /** Selects the caption before or after the current one and goes to it. */
 function selectNeighbour(time: number, step: 1 | -1, seek: (time: number) => void) {
@@ -40,6 +51,7 @@ export function useShortcuts(
 ): void {
   useEffect(() => {
     let focusedByPointer = true;
+    let nudging = false;
     const onPointerDown = () => {
       focusedByPointer = true;
     };
@@ -51,7 +63,12 @@ export function useShortcuts(
       if (event.ctrlKey || event.metaKey) {
         if (key === 'z') (event.shiftKey ? redo : undo)();
         else if (key === 'y') redo();
-        else return false;
+        else if (NUDGES[key]) {
+          // Holding the key is one undo step, as a drag is.
+          if (!nudging) startGesture(useEditorStore.getState());
+          nudging = true;
+          nudgeCaption(...NUDGES[key]);
+        } else return false;
         return true;
       }
       const direction = key === 'arrowright' || key === 'arrowdown' ? 1 : -1;
@@ -71,6 +88,15 @@ export function useShortcuts(
         case 'arrowup':
         case 'arrowdown':
           selectNeighbour(video.currentTime, direction, seek);
+          return true;
+        case ',':
+        case '.':
+          video.pause();
+          selectNeighbourWord(key === '.' ? 1 : -1, seek);
+          return true;
+        case 'i':
+        case 'o':
+          setEdgeAt(key === 'i' ? 'start' : 'end', video.currentTime);
           return true;
         case 's':
           cutAt(video.currentTime);
@@ -96,10 +122,20 @@ export function useShortcuts(
       event.stopPropagation();
     }
 
+    function stopNudging() {
+      if (nudging) endGesture();
+      nudging = false;
+    }
+
     // Capturing, so a tab or option left focused by a click does not react to the same key.
     window.addEventListener('keydown', onKeyDown, { capture: true });
     window.addEventListener('pointerdown', onPointerDown, { capture: true });
+    window.addEventListener('keyup', stopNudging);
+    window.addEventListener('blur', stopNudging);
     return () => {
+      stopNudging();
+      window.removeEventListener('keyup', stopNudging);
+      window.removeEventListener('blur', stopNudging);
       window.removeEventListener('keydown', onKeyDown, { capture: true });
       window.removeEventListener('pointerdown', onPointerDown, { capture: true });
     };

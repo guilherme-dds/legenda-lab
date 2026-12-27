@@ -6,7 +6,7 @@ import { endGesture, isGestureActive, startGesture } from '@/store/history';
 export function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section className="flex flex-col gap-3 border-b p-4 last:border-b-0">
-      <h3 className="text-sm font-semibold">{title}</h3>
+      <h2 className="text-sm font-semibold">{title}</h2>
       {children}
     </section>
   );
