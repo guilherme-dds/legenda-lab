@@ -13,7 +13,7 @@ import {
   setWordText,
   splitCaption,
 } from '@/core/edit-captions';
-import { moveWords, removeWords, setWordTimes } from '@/core/edit-words';
+import { moveWords, removeWords, resizeWords, setWordTimes } from '@/core/edit-words';
 import { DEFAULT_FRAMING, type Framing } from '@/core/frame';
 import { NO_GROUP, toggleWords, type Selection } from '@/core/selection';
 import { formatSrt, parseSrt } from '@/core/srt';
@@ -93,6 +93,7 @@ type EditorState = Selection & {
   move: (id: string, start: number) => void;
   setWordTimes: (wordId: string, times: { start?: number; end?: number }) => void;
   moveWords: (wordIds: ReadonlySet<string>, shift: number) => void;
+  resizeWords: (wordIds: ReadonlySet<string>, edge: 'start' | 'end', shift: number) => void;
   /** By caption id. Null puts a caption back where the style says. */
   setPositions: (positions: ReadonlyMap<string, Position | null>) => void;
   /** Makes the position of one caption the usual one, for all of them. */
@@ -361,6 +362,8 @@ const createEditor: StateCreator<EditorState, [['temporal', unknown]]> = (set, g
       edit((captions) => setWordTimes(captions, wordId, times, wordOptions())),
     moveWords: (wordIds, shift) =>
       edit((captions) => moveWords(captions, wordIds, shift, wordOptions())),
+    resizeWords: (wordIds, edge, shift) =>
+      edit((captions) => resizeWords(captions, wordIds, edge, shift, wordOptions())),
     setPositions: (positions) => edit((captions) => setCaptionPositions(captions, positions)),
     applyPositionToAll: (id) => {
       const { captions, style, task } = get();

@@ -115,6 +115,28 @@ export function setWordTimes(
 }
 
 /**
+ * Moves one edge of several words by the same amount. Each one stops at its own limit, so a word
+ * without room does not hold the others.
+ */
+export function resizeWords(
+  captions: readonly Caption[],
+  wordIds: ReadonlySet<string>,
+  edge: 'start' | 'end',
+  shift: number,
+  options: Options,
+): readonly Caption[] {
+  const targets = captions.flatMap(({ words }) =>
+    words.flatMap(({ id }) => (wordIds.has(id) ? (findWord(captions, id, options) ?? []) : [])),
+  );
+  // The words that open the way go first: the next ones are limited by where those end up.
+  if (edge === 'end' || shift > 0) targets.reverse();
+  return targets.reduce((current, { word, exit }) => {
+    const time = (edge === 'start' ? word.start : exit.end) + shift;
+    return setWordTimes(current, word.id, { [edge]: time }, options);
+  }, captions);
+}
+
+/**
  * Moves words in time by the same amount, so the distances between them and how long each one
  * stays do not change. The first to reach a limit stops them all.
  */

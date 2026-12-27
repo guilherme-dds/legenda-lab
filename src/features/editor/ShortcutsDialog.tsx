@@ -18,7 +18,7 @@ const SHORTCUTS = [
   ['Ctrl + Z', 'Desfazer'],
   ['Ctrl + Shift + Z', 'Refazer'],
   ['Dois cliques', 'Editar o texto na linha do tempo ou no vídeo'],
-  ['Ctrl + clique', 'Selecionar várias palavras na linha do tempo'],
+  ['Ctrl + clique', 'Selecionar várias palavras para mover ou esticar juntas'],
   ['Shift + arrastar', 'Mover a legenda inteira na linha do tempo'],
   ['Ctrl + setas', 'Mover no vídeo as legendas selecionadas'],
   ['Arrastar no vídeo', 'Mover a legenda, com encaixe na grade'],

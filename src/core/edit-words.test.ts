@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { captionUntil, findVisibleCaptions } from './caption-flow';
-import { moveWords, removeWords, setWordTimes } from './edit-words';
+import { moveWords, removeWords, resizeWords, setWordTimes } from './edit-words';
 import type { Caption } from './types';
 import { animateWord, wordExit } from './word-animation';
 
@@ -131,6 +131,55 @@ describe('moveWords', () => {
     expect(move(['a0', 'a1'], -1)).toBe(captions);
     expect(move(['x'], 1)).toBe(captions);
     expect(move([], 1)).toBe(captions);
+  });
+});
+
+describe('resizeWords', () => {
+  const resize = (ids: string[], edge: 'start' | 'end', shift: number) =>
+    spans(resizeWords(captions, new Set(ids), edge, shift, glow));
+  const before = spans(captions);
+
+  it('extends several words by the same time, even of different captions', () => {
+    const after = resize(['a0', 'a2', 'b1'], 'end', 0.5);
+    const grown = after.map((words, i) =>
+      words.map(([start = 0, end = 0], j) => [
+        start - (before[i]?.[j]?.[0] ?? 0),
+        Number((end - (before[i]?.[j]?.[1] ?? 0)).toFixed(3)),
+      ]),
+    );
+    expect(grown).toEqual([
+      [
+        [0, 0.5],
+        [0, 0],
+        [0, 0.5],
+      ],
+      [
+        [0, 0],
+        [0, 0.5],
+      ],
+      [[0, 0]],
+    ]);
+  });
+
+  it('lets each word stop at its own limit', () => {
+    const after = resize(['a0', 'c0'], 'end', 2.5);
+    expect(after[0]?.[0]?.[1]).toBeCloseTo((before[0]?.[0]?.[1] ?? 0) + 2.5);
+    expect(after[2]).toEqual([[9, 12]]);
+    const shortest = resize(['a0', 'c0'], 'end', -50);
+    expect([shortest[0]?.[0], shortest[2]?.[0]]).toEqual([
+      [0, 0.1],
+      [9, 9.1],
+    ]);
+  });
+
+  it('moves the starts in both directions without crossing words', () => {
+    const starts = (shift: number) => resize(['a1', 'a2', 'b0'], 'start', shift).flat();
+    expect(starts(0.4).map(([start]) => start)).toEqual([0, 1.4, 2.4, 4.4, 5, 9]);
+    expect(starts(-0.4).map(([start]) => start)).toEqual([0, 0.6, 1.6, 3.6, 5, 9]);
+  });
+
+  it('returns the same array when nothing changes', () => {
+    expect(resizeWords(captions, new Set(['a0', 'x']), 'end', 0, glow)).toBe(captions);
   });
 });
 

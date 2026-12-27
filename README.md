@@ -12,7 +12,7 @@ Editor de legendas para vídeos curtos que roda 100% no navegador. Ele transcrev
 - Edita texto e tempo, divide, junta e exclui legendas. Dois cliques na linha do tempo ou no vídeo abrem o texto ali mesmo.
 - Mostra uma linha do tempo com forma de onda e zoom, onde cada palavra é um bloco: arraste as pontas para mudar quando ela entra ou sai da tela.
 - Posiciona cada legenda arrastando-a sobre o vídeo, com uma grade que encaixa no centro e nos terços e zoom para os detalhes.
-- Move várias palavras ou legendas juntas, sem mudar a distância entre elas (`Ctrl` + clique para selecionar).
+- Move ou estica várias palavras juntas, sem mudar a distância entre elas (`Ctrl` + clique para selecionar).
 - Salva os projetos sozinho no navegador, com uma cópia do vídeo, e guarda seus próprios estilos.
 - Desfaz e refaz qualquer edição. Tudo na edição pode ser feito pelo teclado (tecle `?` para ver os atalhos).
 - Importa e exporta SRT.

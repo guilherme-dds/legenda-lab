@@ -152,3 +152,27 @@ test('style values can be typed', async ({ page }) => {
   await page.keyboard.press('Control+z');
   await expect(shadow).toHaveValue('32,5%');
 });
+
+test('words picked together stretch by the same distance', async ({ page }) => {
+  await openVideoWithCaptions(page);
+  await words(page).nth(0).click();
+  await words(page)
+    .nth(1)
+    .click({ modifiers: ['Control'] });
+  const boxes = () => Promise.all([0, 1, 2].map((i) => boxOf(words(page).nth(i))));
+  const before = await boxes();
+
+  const [first] = before;
+  if (!first) throw new Error('No word');
+  await drag(page, { x: first.x + first.width - 2, y: first.y + 8 }, 25, 0);
+  const after = await boxes();
+  const grown = after.map(({ width }, i) => Math.round(width - (before[i]?.width ?? 0)));
+  expect(grown[0]).toBeGreaterThan(15);
+  expect(grown).toEqual([grown[0], grown[0], 0]);
+  expect(after.map(({ x }) => Math.round(x))).toEqual(before.map(({ x }) => Math.round(x)));
+
+  await page.keyboard.press('Control+z');
+  await expect
+    .poll(async () => (await boxOf(words(page).nth(0))).width)
+    .toBeCloseTo(first.width, 0);
+});

@@ -33,7 +33,7 @@ type Edge = 'start' | 'end';
 type Drag = {
   x: number;
   wordId: string;
-  /** Words that move along, which include the dragged one. */
+  /** Words that change along, which include the dragged one. */
   group: ReadonlySet<string>;
   edge: Edge | null;
   wholeCaption: boolean;
@@ -73,7 +73,7 @@ const WordStairs = memo(function WordStairs(props: StairsProps) {
       ? groupWordIds
       : null,
   );
-  const { move, moveWords, select, setWordText, setWordTimes, toggleSelected } =
+  const { move, moveWords, resizeWords, select, setWordText, toggleSelected } =
     useEditorStore.getState();
   const [editingId, setEditingId] = useState<string | null>(null);
   const editingIndex = caption.words.findIndex(({ id }) => id === editingId);
@@ -130,12 +130,13 @@ const WordStairs = memo(function WordStairs(props: StairsProps) {
       current.moved = true;
       startGesture(useEditorStore.getState());
     }
-    const { edge, end, group, start, wholeCaption, wordId } = current;
+    const { edge, end, group, start, wholeCaption } = current;
     const shift = distance / pixelsPerSecond;
     const targets = [videoRef.current?.currentTime ?? 0];
     const tolerance = SNAP_DISTANCE / pixelsPerSecond;
     if (edge) {
-      setWordTimes(wordId, { [edge]: snapTo(current[edge] + shift, targets, tolerance) });
+      const time = snapTo(current[edge] + shift, targets, tolerance);
+      resizeWords(group, edge, time - current[edge]);
       return;
     }
     const snapped = snapBlock(start + shift, end - start, targets, tolerance);
