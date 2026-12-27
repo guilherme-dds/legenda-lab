@@ -26,8 +26,9 @@ import { extractPeaks } from '@/media/extract-peaks';
 import type { VideoInfo } from '@/media/inspect-video';
 import { registerFont, type FontFile } from '@/rendering/register-font';
 import { loadFontFiles, saveFontFile } from '@/storage/font-files';
+import type { ProjectSummary } from '@/storage/database';
 import { WhisperTranscriber } from '@/transcription/whisper-transcriber';
-import { gestureCaptions, historyOptions, isGestureActive } from './history';
+import { gestureCaptions, historyOptions, isGestureActive, type Work } from './history';
 
 export type Language = 'pt' | 'en';
 export type LoadedVideo = VideoInfo & { file: File; url: string };
@@ -35,8 +36,17 @@ type Message = { kind: 'error' | 'info'; text: string };
 /** `progress` goes from 0 to 1 and is null while it cannot be measured. */
 type Task = { label: string; progress: number | null };
 
+/** `locked` means that another tab has the project, so this one does not save. */
+type SaveState = 'saved' | 'saving' | 'failed' | 'locked';
+type StoredProject = Work & { project: { id: string; name: string }; saveState: SaveState };
+
 type EditorState = {
   video: LoadedVideo | null;
+  /** Null until the video has something worth saving. */
+  project: { id: string; name: string } | null;
+  saveState: SaveState;
+  /** Project chosen in the list whose video must be picked again. */
+  missingVideo: ProjectSummary | null;
   /** Loudness over time for the waveform; null while it loads or without audio. */
   peaks: Float32Array<ArrayBuffer> | null;
   captions: readonly Caption[];
@@ -54,7 +64,9 @@ type EditorState = {
   /** Set when the selection is a single word of that caption. */
   selectedWordId: string | null;
 
-  openVideo: (file: File) => Promise<void>;
+  /** Starts from scratch, or from a stored project. */
+  openVideo: (file: File, stored?: StoredProject) => Promise<void>;
+  closeVideo: () => void;
   transcribe: () => Promise<void>;
   cancelTask: () => void;
   importSrt: (file: File) => Promise<void>;
@@ -116,7 +128,8 @@ const createEditor: StateCreator<EditorState, [['temporal', unknown]]> = (set, g
     }
   }
 
-  const baseName = () => get().video?.file.name.replace(/\.[^.]+$/, '') ?? 'legendas';
+  const baseName = () =>
+    get().project?.name ?? get().video?.file.name.replace(/\.[^.]+$/, '') ?? 'legendas';
 
   const edit = (change: (captions: readonly Caption[]) => readonly Caption[]) => {
     if (get().task) return;
@@ -129,9 +142,29 @@ const createEditor: StateCreator<EditorState, [['temporal', unknown]]> = (set, g
     duration: get().video?.duration,
   });
 
+  /** Replaces what is open, which also ends its history and background work. */
+  function setVideo(video: LoadedVideo | null, stored?: StoredProject) {
+    const previous = get().video;
+    if (previous) URL.revokeObjectURL(previous.url);
+    peaksController?.abort();
+    set({
+      video,
+      project: null,
+      saveState: 'saved',
+      missingVideo: null,
+      peaks: null,
+      captions: [],
+      activeCaptionId: null,
+      activeWordId: null,
+      selectedCaptionId: null,
+      selectedWordId: null,
+      ...stored,
+    });
+    useEditorStore.temporal.getState().clear();
+  }
+
   /** Runs in the background, because the waveform is a help and the editor works without it. */
   async function loadPeaks(file: File) {
-    peaksController?.abort();
     const current = new AbortController();
     peaksController = current;
     try {
@@ -143,6 +176,9 @@ const createEditor: StateCreator<EditorState, [['temporal', unknown]]> = (set, g
 
   return {
     video: null,
+    project: null,
+    saveState: 'saved',
+    missingVideo: null,
     peaks: null,
     captions: [],
     style: STYLE_PRESETS.classic,
@@ -156,26 +192,17 @@ const createEditor: StateCreator<EditorState, [['temporal', unknown]]> = (set, g
     selectedCaptionId: null,
     selectedWordId: null,
 
-    openVideo: (file) =>
+    openVideo: (file, stored) =>
       runTask('Abrindo vídeo', async () => {
         // Loaded on demand, because the video library is a large part of the code.
         const { inspectVideo } = await import('@/media/inspect-video');
         const info = await inspectVideo(file);
-        const previous = get().video;
-        if (previous) URL.revokeObjectURL(previous.url);
-        set({
-          video: { ...info, file, url: URL.createObjectURL(file) },
-          peaks: null,
-          captions: [],
-          activeCaptionId: null,
-          activeWordId: null,
-          selectedCaptionId: null,
-          selectedWordId: null,
-        });
-        useEditorStore.temporal.getState().clear();
-        peaksController?.abort();
+        setVideo({ ...info, file, url: URL.createObjectURL(file) }, stored);
         if (info.hasAudio) void loadPeaks(file);
       }),
+    closeVideo: () => {
+      if (!get().task) setVideo(null);
+    },
 
     transcribe: () =>
       runTask('Extraindo áudio', async (signal) => {

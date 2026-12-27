@@ -1,8 +1,14 @@
+import { lazy, Suspense } from 'react';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useEditorStore } from '@/store/editor-store';
 import { CaptionList } from './CaptionList';
 import { StylePanel } from './StylePanel';
 import { TaskStatus } from './TaskStatus';
+
+// Brings the database along, which the first screen does not wait for.
+const ProjectList = lazy(() =>
+  import('./ProjectList').then((module) => ({ default: module.ProjectList })),
+);
 
 export function SidePanel({ onSeek }: { onSeek: (time: number) => void }) {
   const count = useEditorStore((state) => state.captions.length);
@@ -45,10 +51,13 @@ export function SidePanel({ onSeek }: { onSeek: (time: number) => void }) {
         </Tabs>
       ) : (
         <>
+          <h2 className="flex h-11 shrink-0 items-center border-b px-4 text-sm font-medium">
+            Projetos
+          </h2>
           <TaskStatus />
-          <p className="p-4 text-sm text-pretty text-muted-foreground">
-            As legendas aparecem aqui depois que você abrir um vídeo.
-          </p>
+          <Suspense>
+            <ProjectList />
+          </Suspense>
         </>
       )}
     </aside>

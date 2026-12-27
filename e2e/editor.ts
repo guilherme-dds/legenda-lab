@@ -17,3 +17,6 @@ export async function openVideoWithCaptions(page: Page): Promise<void> {
   await chooseFile(page, SRT);
   await expect(page.getByRole('button', { name: 'Exportar MP4' })).toBeVisible();
 }
+
+export const captionText = (page: Page, number: number) =>
+  page.getByRole('textbox', { name: `Texto da legenda ${number}`, exact: true });

@@ -1,0 +1,205 @@
+import type { ProjectWork } from '@/storage/database';
+import { lockProject } from '@/storage/project-lock';
+import { useEditorStore } from './editor-store';
+
+/** How long edits must rest before they are saved. */
+const SAVE_DELAY = 800;
+
+// Loaded on demand, so the database does not delay the first screen.
+const loadStorage = () => import('@/storage/projects');
+
+const { getState, setState, subscribe } = useEditorStore;
+
+let timer = 0;
+let saving: Promise<void> | null = null;
+/** Edits never mutate, so comparing references tells whether there is something to save. */
+let saved: ProjectWork | null = null;
+let releaseLock: (() => void) | null = null;
+
+const currentWork = (): ProjectWork => {
+  const { captions, style, framing } = getState();
+  return { captions, style, framing };
+};
+
+/** A video only becomes a project once it has captions. */
+export function hasUnsavedWork(): boolean {
+  const { captions, framing, project, style, video } = getState();
+  if (!video) return false;
+  if (!project) return captions.length > 0;
+  return saved?.captions !== captions || saved.style !== style || saved.framing !== framing;
+}
+
+function setLock(release: (() => void) | null) {
+  releaseLock?.();
+  releaseLock = release;
+}
+
+async function copyVideo(id: string, file: File) {
+  const { saveVideo } = await loadStorage();
+  if (await saveVideo(id, file)) return;
+  setState({
+    message: {
+      kind: 'info',
+      text: 'Faltou espaço no navegador para guardar o vídeo. As legendas foram salvas; ao reabrir o projeto, escolha o arquivo de novo.',
+    },
+  });
+}
+
+async function save(): Promise<void> {
+  const { project, saveState, video } = getState();
+  if (!video || saveState === 'locked') return;
+  if (!hasUnsavedWork()) {
+    // Undoing back to what is stored leaves nothing to write.
+    if (saveState === 'saving') setState({ saveState: 'saved' });
+    return;
+  }
+  const work = currentWork();
+  try {
+    const storage = await loadStorage();
+    if (project) {
+      await storage.saveWork(project.id, work);
+    } else {
+      const id = crypto.randomUUID();
+      const name = video.file.name.replace(/\.[^.]+$/, '');
+      await storage.createProject(
+        {
+          id,
+          name,
+          duration: video.duration,
+          videoName: video.file.name,
+          videoSize: video.file.size,
+        },
+        work,
+      );
+      setLock(await lockProject(id));
+      setState({ project: { id, name } });
+      // Not awaited: a long video must not hold back the captions.
+      copyVideo(id, video.file).catch(console.error);
+    }
+    saved = work;
+    setState({ saveState: hasUnsavedWork() ? 'saving' : 'saved' });
+  } catch (error) {
+    console.error(error);
+    setState({
+      saveState: 'failed',
+      message: {
+        kind: 'error',
+        text: 'Não foi possível salvar o projeto. Exporte o SRT para não perder as legendas.',
+      },
+    });
+  }
+}
+
+/** Saves now what is waiting. One save runs at a time, so an old one never lands last. */
+export async function saveNow(): Promise<void> {
+  window.clearTimeout(timer);
+  while (saving) await saving;
+  saving = save().finally(() => {
+    saving = null;
+  });
+  await saving;
+}
+
+/** Saves in the background from now on. Returns the function that stops it. */
+export function startAutosave(): () => void {
+  const unsubscribe = subscribe((state, previous) => {
+    if (state.video !== previous.video) {
+      // Just opened, so what is on screen is what is stored.
+      window.clearTimeout(timer);
+      saved = currentWork();
+      return;
+    }
+    if (
+      state.captions === previous.captions &&
+      state.style === previous.style &&
+      state.framing === previous.framing
+    ) {
+      return;
+    }
+    if (state.saveState === 'locked' || !hasUnsavedWork()) return;
+    window.clearTimeout(timer);
+    timer = window.setTimeout(() => void saveNow(), SAVE_DELAY);
+    if (state.saveState !== 'saving') setState({ saveState: 'saving' });
+  });
+  const onHide = () => {
+    if (document.visibilityState === 'hidden') void saveNow();
+  };
+  document.addEventListener('visibilitychange', onHide);
+  return () => {
+    unsubscribe();
+    document.removeEventListener('visibilitychange', onHide);
+  };
+}
+
+/** Saves before the editor moves on, and asks only when something would be lost. */
+async function canLeave(): Promise<boolean> {
+  await saveNow();
+  return (
+    !hasUnsavedWork() ||
+    window.confirm('As últimas mudanças não foram salvas e serão perdidas. Deseja continuar?')
+  );
+}
+
+/** Opens a video that starts a new project. */
+export async function openNewVideo(file: File): Promise<void> {
+  if (!(await canLeave())) return;
+  const { openVideo, video } = getState();
+  await openVideo(file);
+  if (getState().video !== video) setLock(null);
+}
+
+/** `file` is only needed when the browser has no copy of the video. */
+export async function openProject(id: string, file?: File): Promise<void> {
+  if (!(await canLeave())) return;
+  const stored = await (await loadStorage()).loadProject(id);
+  if (!stored) return;
+  const { summary, work } = stored;
+  const source = stored.file ?? file;
+  if (!source) {
+    setState({ missingVideo: summary });
+    return;
+  }
+
+  const lock = await lockProject(id);
+  const { openVideo, video } = getState();
+  await openVideo(source, {
+    project: { id, name: summary.name },
+    captions: work.captions,
+    style: work.style,
+    framing: work.framing,
+    saveState: lock ? 'saved' : 'locked',
+  });
+  if (getState().video === video) {
+    lock?.();
+    return;
+  }
+  setLock(lock);
+  if (!lock) {
+    setState({
+      message: {
+        kind: 'info',
+        text: 'Este projeto está aberto em outra aba. O que você mudar aqui não será salvo.',
+      },
+    });
+  } else if (!stored.file) {
+    copyVideo(id, source).catch(console.error);
+  }
+}
+
+export async function closeProject(): Promise<void> {
+  if (!(await canLeave())) return;
+  getState().closeVideo();
+  setLock(null);
+}
+
+export async function deleteProject(id: string): Promise<void> {
+  const lock = await lockProject(id);
+  if (!lock) {
+    setState({
+      message: { kind: 'info', text: 'Feche este projeto na outra aba antes de excluí-lo.' },
+    });
+    return;
+  }
+  await (await loadStorage()).deleteProject(id);
+  lock();
+}

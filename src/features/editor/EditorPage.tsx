@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useEditorStore } from '@/store/editor-store';
+import { hasUnsavedWork, startAutosave } from '@/store/projects';
 import { DropArea } from './DropArea';
 import { EditorHeader } from './EditorHeader';
 import { Messages } from './Messages';
@@ -9,15 +10,17 @@ import { Timeline } from './timeline/Timeline';
 import { useShortcuts } from './use-shortcuts';
 import { VideoStage } from './VideoStage';
 
-/** Work is not saved yet, so leaving the page with captions asks for confirmation. */
+/** Leaving asks for confirmation only when something would be lost. */
 function useLeaveWarning() {
-  const hasCaptions = useEditorStore((state) => state.captions.length > 0);
+  const atRisk = useEditorStore((state) => state.task !== null || state.saveState !== 'saved');
   useEffect(() => {
-    if (!hasCaptions) return;
-    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
+    if (!atRisk) return;
+    const warn = (event: BeforeUnloadEvent) => {
+      if (useEditorStore.getState().task || hasUnsavedWork()) event.preventDefault();
+    };
     window.addEventListener('beforeunload', warn);
     return () => window.removeEventListener('beforeunload', warn);
-  }, [hasCaptions]);
+  }, [atRisk]);
 }
 
 export function EditorPage() {
@@ -29,6 +32,7 @@ export function EditorPage() {
     if (videoRef.current) videoRef.current.currentTime = time;
   }, []);
   useLeaveWarning();
+  useEffect(startAutosave, []);
   useShortcuts(videoRef, seek, showShortcuts);
   useEffect(() => {
     useEditorStore.getState().restoreFonts().catch(console.error);

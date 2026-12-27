@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { lazy, Suspense, useState } from 'react';
 import {
   Select,
   SelectContent,
@@ -14,6 +14,10 @@ import { FileButton } from './FileButton';
 import { FONT_ACCEPT } from './open-file';
 import { ColorField, Section, SliderField } from './controls';
 import { PresetPicker } from './PresetPicker';
+
+const SavedStyles = lazy(() =>
+  import('./SavedStyles').then((module) => ({ default: module.SavedStyles })),
+);
 
 const FORMATS: FrameFormat[] = ['original', '9:16', '1:1', '16:9'];
 
@@ -182,6 +186,9 @@ export function StylePanel() {
       <FrameSection />
       <Section title="Estilo">
         <PresetPicker />
+        <Suspense>
+          <SavedStyles />
+        </Suspense>
       </Section>
       <TextSection />
     </>
