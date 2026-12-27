@@ -1,11 +1,12 @@
 import type { Caption, Word } from './types';
+import { exitDuration } from './word-animation';
 
 /** About two lines of large text on a vertical video. */
 const MAX_CHARACTERS = 32;
 const MAX_WORDS = 7;
 const MAX_PAUSE = 0.5;
-/** How long a caption may stay after its last word, for reading and for exit animations. */
-const MAX_HOLD = 1;
+/** How long the whole caption stays after its last word, when there is a pause to fill. */
+const READING_TIME = 1;
 const SENTENCE_END = /[.!?…]["”»)]*$/;
 const CLAUSE_END = /[,;:]$/;
 /** How many characters of imbalance are worth accepting to break after a comma. */
@@ -48,15 +49,34 @@ function splitLongPhrase(words: Word[]): Word[][] {
   ];
 }
 
+/** End of a caption that stays for reading and then leaves calmly, if the pause allows. */
+function heldEnd(words: readonly Word[], limit: number): number {
+  const spokenEnd = words.at(-1)?.end ?? 0;
+  const hold = READING_TIME + exitDuration(words.length);
+  return Math.max(spokenEnd, Math.min(spokenEnd + hold, limit));
+}
+
+/**
+ * Gives captions saved by older versions the longer hold. Those ended exactly at the reading
+ * time, which tells them from the ones with times set by hand.
+ */
+export function extendHolds(captions: readonly Caption[], duration: number): readonly Caption[] {
+  return captions.map((caption, index) => {
+    const spokenEnd = caption.words.at(-1)?.end ?? 0;
+    const isOldHold = Math.abs(caption.end - spokenEnd - READING_TIME) < 1e-6;
+    if (!isOldHold || caption.words.some(({ exit }) => exit)) return caption;
+    const end = heldEnd(caption.words, captions[index + 1]?.start ?? duration);
+    return end > caption.end ? { ...caption, end } : caption;
+  });
+}
+
 /** Groups transcribed words into short captions for vertical video. */
 export function groupWords(words: readonly Word[], duration = Infinity): Caption[] {
   const groups = splitIntoPhrases(words).flatMap(splitLongPhrase);
   return groups.flatMap((group, index) => {
     const first = group[0];
-    const last = group.at(-1);
-    if (!first || !last) return [];
-    const limit = groups[index + 1]?.[0]?.start ?? duration;
-    const end = Math.max(last.end, Math.min(last.end + MAX_HOLD, limit));
+    if (!first) return [];
+    const end = heldEnd(group, groups[index + 1]?.[0]?.start ?? duration);
     return [{ id: crypto.randomUUID(), words: group, start: first.start, end }];
   });
 }

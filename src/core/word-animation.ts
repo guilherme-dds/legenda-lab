@@ -10,6 +10,9 @@ const FADE_OUT_STAGGER = 0.35;
 /** Shortest time for the whole exit. */
 const MIN_EXIT = 0.25;
 
+/** How long the words of a caption take to leave one after the other without hurry. */
+export const exitDuration = (wordCount: number) => FADE_OUT_STAGGER * (wordCount - 1) + FADE_OUT;
+
 const progress = (time: number, start: number, duration: number) =>
   Math.min(Math.max((time - start) / duration, 0), 1);
 
@@ -29,7 +32,7 @@ export function wordExit(caption: Caption, index: number, until: number, animate
   if (!animated) return { start: Math.min(caption.end, until), end: until };
 
   const lastStart = caption.words.at(-1)?.start ?? caption.start;
-  const fullExit = FADE_OUT_STAGGER * (caption.words.length - 1) + FADE_OUT;
+  const fullExit = exitDuration(caption.words.length);
   const earliest = Math.min(lastStart + ZOOM_IN, until - MIN_EXIT);
   const exitStart = Math.max(until - fullExit, earliest, lastStart);
   const squeeze = Math.max(0, until - exitStart) / fullExit;
