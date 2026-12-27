@@ -4,7 +4,7 @@
 
 Editor de legendas para vídeos curtos que roda 100% no navegador. Ele transcreve a fala, deixa você corrigir o texto e exporta o vídeo com a legenda animada. **O vídeo nunca sai do computador**: não há servidor, conta nem API paga.
 
-![Editor com o vídeo no centro, a lista de legendas à direita e a linha do tempo embaixo](docs/imagens/editor.png)
+![Demonstração: o vídeo toca com legendas, uma delas é arrastada até o centro com a grade, uma palavra é ajustada na linha do tempo e o estilo muda para Glow](docs/imagens/demonstracao.gif)
 
 ## O que ele faz
 
@@ -12,7 +12,8 @@ Editor de legendas para vídeos curtos que roda 100% no navegador. Ele transcrev
 - Edita texto e tempo, divide, junta e exclui legendas.
 - Mostra uma linha do tempo com forma de onda e zoom, onde cada palavra é um bloco: arraste as pontas para mudar quando ela entra ou sai da tela.
 - Posiciona cada legenda arrastando-a sobre o vídeo, com uma grade que encaixa no centro e nos terços.
-- Desfaz e refaz qualquer edição, com atalhos de teclado (tecle `?` para ver a lista).
+- Salva os projetos sozinho no navegador, com uma cópia do vídeo, e guarda seus próprios estilos.
+- Desfaz e refaz qualquer edição. Tudo na edição pode ser feito pelo teclado (tecle `?` para ver os atalhos).
 - Importa e exporta SRT.
 - Muda o quadro para 9:16, 1:1 ou 16:9, cortando ou encaixando o vídeo.
 - Oferece quatro estilos ajustáveis, incluindo palavra destacada e animação com brilho.
@@ -31,7 +32,7 @@ npm run dev
 
 Na primeira transcrição, o navegador baixa um modelo de cerca de 570 MB e o guarda para as próximas. Sem WebGPU, o app usa um modelo menor, de cerca de 250 MB.
 
-As legendas ainda não são salvas: exporte o SRT antes de fechar a página.
+Os projetos ficam só neste navegador: limpar os dados dele apaga tudo. Para guardar fora dele, exporte o SRT ou o MP4.
 
 ## Tecnologias
 
@@ -40,7 +41,8 @@ As legendas ainda não são salvas: exporte o SRT antes de fechar a página.
 | Interface   | React, TypeScript, Vite, Tailwind CSS, shadcn/ui, Zustand, zundo   |
 | Transcrição | Whisper com Transformers.js, em WebGPU ou WebAssembly              |
 | Vídeo       | Mediabunny (WebCodecs), Canvas 2D, OffscreenCanvas e wavesurfer.js |
-| Qualidade   | Vitest, ESLint, Prettier e GitHub Actions                          |
+| Dados       | Dexie (IndexedDB) e Web Locks                                      |
+| Qualidade   | Vitest, Playwright, axe, ESLint, Prettier e GitHub Actions         |
 
 ## Como funciona
 
@@ -68,6 +70,7 @@ flowchart LR
 | `src/storage`       | Dados guardados no navegador                                     |
 | `src/features`      | Telas e componentes do editor                                    |
 | `dev`               | Recursos que só existem no servidor de desenvolvimento           |
+| `e2e`               | Testes de ponta a ponta com Playwright                           |
 
 ## Decisões técnicas
 
@@ -78,6 +81,8 @@ flowchart LR
 - **A linha do tempo só desenha o que está na tela.** Com 500 legendas num vídeo de 25 minutos, ela tem 72 das 2.340 palavras na página. A forma de onda usa um [resumo do áudio](src/core/peaks.ts) feito em um worker, sem guardar o som na memória.
 - **O bloco mostra o tempo real na tela.** A linha do tempo e o desenho usam a mesma função, [`wordExit`](src/core/word-animation.ts). As saídas são automáticas até você ajustar uma palavra; daí em diante, [só ela muda](src/core/edit-words.ts).
 - **O histórico guarda referências, não cópias.** As edições nunca alteram o objeto antigo, então cada passo reaproveita as legendas que não mudaram. Um arraste inteiro conta como [um passo só](src/store/history.ts).
+- **O vídeo é salvo à parte das legendas.** O navegador não deixa a página reabrir um arquivo do computador, então o app [guarda uma cópia](src/storage/projects.ts). Se faltar espaço, só ela fica de fora: as legendas são salvas e o app pede o arquivo ao reabrir.
+- **Só uma aba grava cada projeto.** Um [Web Lock](src/storage/project-lock.ts) reserva o projeto, e o navegador o libera sozinho quando a aba fecha ou trava.
 - **Corrigir uma palavra não perde a sincronia.** Se o número de palavras não muda, cada uma mantém o próprio tempo.
 
 ## Fontes
@@ -97,7 +102,10 @@ npm run lint
 npm run typecheck
 npm test
 npm run build
+npm run e2e
 ```
+
+O último comando testa a versão de produção no Google Chrome: salvar e reabrir projetos, editar pelo teclado, verificar a acessibilidade e exportar um MP4 de verdade. A transcrição fica de fora, porque baixaria 570 MB a cada execução.
 
 O GitHub Actions roda as mesmas verificações a cada envio.
 
@@ -106,7 +114,8 @@ O GitHub Actions roda as mesmas verificações a cada envio.
 - [x] **v0.1:** transcrição, edição e SRT
 - [x] **v0.2:** prévia, estilos e exportação em MP4
 - [x] **v0.3:** linha do tempo com forma de onda, desfazer e atalhos
-- [ ] **v1.0:** projetos salvos, acessibilidade e testes de ponta a ponta
+- [x] **v0.4:** projetos salvos, acessibilidade e testes de ponta a ponta
+- [ ] **v1.0:** vídeo de exemplo para testar com um clique
 
 ## Licença
 
