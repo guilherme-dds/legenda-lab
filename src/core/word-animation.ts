@@ -1,10 +1,21 @@
 import type { Caption, Exit } from './types';
 
-export type WordLook = { opacity: number; scale: number };
+export type WordLook = {
+  opacity: number;
+  scale: number;
+  /** How far below its place the word is, as a fraction of the font size. */
+  drop: number;
+};
 
+// The entrance follows the one measured, frame by frame, in a finished edit.
 const FADE_IN = 0.07;
-const ZOOM_IN = 0.3;
+const ZOOM_IN = 0.45;
+/** The entrance shortens down to this so that it ends before the word starts to leave. */
+const MIN_ZOOM_IN = 0.25;
 const ZOOM_FROM = 0.9;
+const DROP_FROM = 0.1;
+/** How long the last word is whole on screen before the exits begin, if there is time. */
+const SETTLE = 0.3;
 const FADE_OUT = 0.6;
 const FADE_OUT_STAGGER = 0.35;
 /** Shortest time for the whole exit. */
@@ -15,6 +26,9 @@ export const exitDuration = (wordCount: number) => FADE_OUT_STAGGER * (wordCount
 
 const progress = (time: number, start: number, duration: number) =>
   Math.min(Math.max((time - start) / duration, 0), 1);
+
+/** Fast at first and slower until it stops. */
+const easeOut = (value: number) => 1 - (1 - value) ** 2;
 
 /** Index of the word being spoken, or of the last one spoken; -1 before the first. */
 export function spokenWordIndex(caption: Caption, time: number): number {
@@ -33,7 +47,7 @@ export function wordExit(caption: Caption, index: number, until: number, animate
 
   const lastStart = caption.words.at(-1)?.start ?? caption.start;
   const fullExit = exitDuration(caption.words.length);
-  const earliest = Math.min(lastStart + ZOOM_IN, until - MIN_EXIT);
+  const earliest = Math.min(lastStart + SETTLE, until - MIN_EXIT);
   const exitStart = Math.max(until - fullExit, earliest, lastStart);
   const squeeze = Math.max(0, until - exitStart) / fullExit;
   const start = exitStart + index * FADE_OUT_STAGGER * squeeze;
@@ -45,7 +59,7 @@ function remaining({ start, end }: Exit, time: number): number {
   return end > start ? 1 - progress(time, start, end - start) : Number(time < end);
 }
 
-/** Look of one word at `time`: it zooms in when spoken, in animated styles, and then fades. */
+/** Look of one word at `time`: in animated styles it grows and rises when spoken; then it fades. */
 export function animateWord(
   caption: Caption,
   index: number,
@@ -53,12 +67,17 @@ export function animateWord(
   { until = caption.end, animated = true } = {},
 ): WordLook {
   const word = caption.words[index];
-  if (!word) return { opacity: 0, scale: 1 };
-  const opacity = remaining(wordExit(caption, index, until, animated), time);
-  if (!animated) return { opacity, scale: 1 };
-  if (time < word.start) return { opacity: 0, scale: ZOOM_FROM };
+  if (!word) return { opacity: 0, scale: 1, drop: 0 };
+  const exit = wordExit(caption, index, until, animated);
+  const opacity = remaining(exit, time);
+  if (!animated) return { opacity, scale: 1, drop: 0 };
+  if (time < word.start) return { opacity: 0, scale: ZOOM_FROM, drop: DROP_FROM };
 
-  const zoom = 1 - (1 - progress(time, word.start, ZOOM_IN)) ** 3;
-  const fadeIn = progress(time, word.start, FADE_IN);
-  return { opacity: fadeIn * opacity, scale: ZOOM_FROM + (1 - ZOOM_FROM) * zoom };
+  const duration = Math.max(MIN_ZOOM_IN, Math.min(exit.start - word.start, ZOOM_IN));
+  const left = 1 - easeOut(progress(time, word.start, duration));
+  return {
+    opacity: easeOut(progress(time, word.start, FADE_IN)) * opacity,
+    scale: 1 - (1 - ZOOM_FROM) * left,
+    drop: DROP_FROM * left,
+  };
 }

@@ -154,11 +154,11 @@ function drawWords(
   const spoken = style.highlightColor ? spokenWordIndex(caption, time) : -1;
   ctx.font = canvasFont(style.font, fontSize);
   words.forEach(({ text, x, y }, index) => {
-    const { opacity, scale } = animateWord(caption, index, time, { until, animated });
+    const { opacity, scale, drop } = animateWord(caption, index, time, { until, animated });
     if (opacity <= 0) return;
     ctx.save();
     ctx.globalAlpha = opacity;
-    ctx.translate(left + x, top + y);
+    ctx.translate(left + x, top + y + drop * fontSize);
     ctx.scale(scale, scale);
     drawLayer(text, (index === spoken && style.highlightColor) || style.color, fontSize);
     ctx.restore();

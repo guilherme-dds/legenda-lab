@@ -28,7 +28,37 @@ describe('animateWord', () => {
     expect(early.opacity).toBe(1);
     expect(early.scale).toBeGreaterThan(0.9);
     expect(early.scale).toBeLessThan(1);
-    expect(animateWord(roomy, 0, 1.4)).toEqual({ opacity: 1, scale: 1 });
+    expect(animateWord(roomy, 0, 1.46)).toEqual({ opacity: 1, scale: 1, drop: 0 });
+  });
+
+  it('enters like the reference edit, at 30 frames per second', () => {
+    // Scale and drop measured there; the first visible frame is 0.8 of a frame into the word.
+    const measured = [
+      [0.912, 0.091],
+      [0.926, 0.076],
+      [0.939, 0.063],
+      [0.95, 0.052],
+      [0.959, 0.041],
+      [0.968, 0.035],
+      [0.975, 0.026],
+      [0.982, 0.017],
+      [0.988, 0.013],
+      [0.993, 0.007],
+      [0.996, 0.004],
+      [0.998, 0.002],
+      [1, 0],
+    ];
+    measured.forEach(([scale = 0, drop = 0], frame) => {
+      const look = animateWord(roomy, 0, 1 + (frame + 0.8) / 30);
+      expect(Math.abs(look.scale - scale)).toBeLessThan(0.003);
+      expect(Math.abs(look.drop - drop)).toBeLessThan(0.007);
+    });
+  });
+
+  it('enters faster when the word has little time', () => {
+    const tight = caption([0, 0.5, 1], 1.3);
+    expect(animateWord(tight, 2, 1.25).scale).toBeCloseTo(1);
+    expect(animateWord(roomy, 2, 2.25).scale).toBeLessThan(0.995);
   });
 
   it('fades words out in reading order and finishes with the caption', () => {
@@ -64,7 +94,7 @@ describe('styles without word animation', () => {
     animateWord(roomy, 0, time, { until, animated: false });
 
   it('fades only past the end of the caption', () => {
-    expect(look(1, 5)).toEqual({ opacity: 1, scale: 1 });
+    expect(look(1, 5)).toEqual({ opacity: 1, scale: 1, drop: 0 });
     expect(look(4.9, 5.4).opacity).toBe(1);
     expect(look(5.2, 5.4).opacity).toBeCloseTo(0.5);
     expect(look(4.9, 5).opacity).toBe(1);
