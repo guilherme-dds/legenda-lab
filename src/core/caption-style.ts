@@ -17,6 +17,8 @@ export type CaptionStyle = {
   outlineColor: string;
   /** From 0 (none) to 1. */
   glow: number;
+  /** Dark shadow under the letters, from 0 (none) to 1. */
+  shadow: number;
   /** Words appear when spoken and leave one at a time at the end. */
   animated: boolean;
   /** Where captions go, unless they were placed by hand. */
@@ -34,6 +36,7 @@ export const STYLE_PRESETS: Record<StylePreset, CaptionStyle> = {
     outline: 0.16,
     outlineColor: '#000000',
     glow: 0,
+    shadow: 0,
     animated: false,
     position: { x: 0.5, y: 0.72 },
   },
@@ -47,6 +50,7 @@ export const STYLE_PRESETS: Record<StylePreset, CaptionStyle> = {
     outline: 0.18,
     outlineColor: '#000000',
     glow: 0,
+    shadow: 0,
     animated: false,
     position: { x: 0.5, y: 0.68 },
   },
@@ -60,6 +64,7 @@ export const STYLE_PRESETS: Record<StylePreset, CaptionStyle> = {
     outline: 0.06,
     outlineColor: '#000000',
     glow: 0,
+    shadow: 0,
     animated: false,
     position: { x: 0.5, y: 0.88 },
   },
@@ -73,10 +78,16 @@ export const STYLE_PRESETS: Record<StylePreset, CaptionStyle> = {
     outline: 0,
     outlineColor: '#000000',
     glow: 0.8,
+    shadow: 0.8,
     animated: true,
     position: { x: 0.5, y: 0.56 },
   },
 };
+
+/** Fills what a style saved by an older version does not have yet. */
+export function completeStyle(style: CaptionStyle): CaptionStyle {
+  return { ...STYLE_PRESETS[style.preset], ...style };
+}
 
 /** Fonts looked up on the user's computer, with the weight each one looks best at. */
 export const FONT_WEIGHTS: Record<string, number> = {

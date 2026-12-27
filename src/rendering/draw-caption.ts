@@ -10,6 +10,9 @@ type Context2D = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
 
 /** Blur radii as fractions of the font size: a bright halo by the letters and a wide soft one. */
 const GLOW_RADII = [0.25, 1];
+/** Blur and distance below the letters, as fractions of the font size. */
+const SHADOW_BLUR = 0.16;
+const SHADOW_OFFSET = 0.07;
 
 /**
  * Draws the captions visible at `time` over whatever is on the canvas. The preview and the export
@@ -102,22 +105,29 @@ function drawVisible(
   ctx.strokeStyle = style.outlineColor;
 
   const spoken = style.highlightColor ? spokenWordIndex(caption, time) : -1;
+  /** Only the blur lands on the frame. Text drawn along with it would spoil the fading words. */
+  const blurText = (text: string, color: string, radius: number, offset = 0) => {
+    const away = frame.width * 2;
+    ctx.fillStyle = color;
+    ctx.shadowColor = color;
+    ctx.shadowOffsetX = away;
+    ctx.shadowOffsetY = fontSize * offset;
+    ctx.shadowBlur = fontSize * radius;
+    ctx.fillText(text, -away / ctx.getTransform().a, 0);
+  };
   // One layer at a time, or the outline and glow of a word would cover its neighbours.
   const layers: ((text: string, color: string) => void)[] = [];
   if (style.glow > 0) {
     layers.push((text, color) => {
-      // Only the shadow lands on the frame. Text drawn along with it would add up with the
-      // fill and spoil the opacity of words that are fading.
-      const away = frame.width * 2;
       ctx.globalAlpha *= style.glow;
-      ctx.fillStyle = color;
-      ctx.shadowColor = color;
-      ctx.shadowOffsetX = away;
-      const { a: scale } = ctx.getTransform();
-      for (const radius of GLOW_RADII) {
-        ctx.shadowBlur = fontSize * radius;
-        ctx.fillText(text, -away / scale, 0);
-      }
+      for (const radius of GLOW_RADII) blurText(text, color, radius);
+    });
+  }
+  // Over the glow, which would wash it out, and right behind the letters.
+  if (style.shadow > 0) {
+    layers.push((text) => {
+      ctx.globalAlpha *= style.shadow;
+      blurText(text, '#000000', SHADOW_BLUR, SHADOW_OFFSET);
     });
   }
   if (style.outline > 0) layers.push((text) => ctx.strokeText(text, 0, 0));

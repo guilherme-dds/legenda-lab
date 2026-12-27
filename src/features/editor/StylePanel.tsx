@@ -176,6 +176,12 @@ function TextSection() {
         max={1}
         onChange={(glow) => updateStyle({ glow })}
       />
+      <SliderField
+        label="Sombra"
+        value={style.shadow}
+        max={1}
+        onChange={(shadow) => updateStyle({ shadow })}
+      />
     </Section>
   );
 }

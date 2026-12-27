@@ -1,3 +1,4 @@
+import { completeStyle } from '@/core/caption-style';
 import { db, watch, type ProjectSummary, type ProjectWork } from './database';
 
 /** Room left for captions and the transcription model when a video is copied. */
@@ -51,7 +52,8 @@ export async function loadProject(id: string) {
     db.works.get(id),
     db.videos.get(id),
   ]);
-  return summary && work && { summary, work, file: video?.file };
+  if (!summary || !work) return undefined;
+  return { summary, work: { ...work, style: completeStyle(work.style) }, file: video?.file };
 }
 
 export async function renameProject(id: string, name: string): Promise<void> {
