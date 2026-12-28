@@ -21,7 +21,7 @@ import type { Caption, Position } from '@/core/types';
 import { spokenWordIndex } from '@/core/word-animation';
 import { exportVideo } from '@/export/export-video';
 import { describeError, isAbort } from '@/lib/error-messages';
-import { downloadFile, readTextFile } from '@/lib/files';
+import { readTextFile, saveFile } from '@/lib/files';
 import { loadLocalFonts } from '@/lib/local-fonts';
 import { extractAudio } from '@/media/extract-audio';
 import { extractPeaks } from '@/media/extract-peaks';
@@ -262,7 +262,10 @@ const createEditor: StateCreator<EditorState, [['temporal', unknown]]> = (set, g
 
     exportSrt: () => {
       const srt = new Blob([formatSrt(get().captions)], { type: 'text/plain;charset=utf-8' });
-      downloadFile(`${baseName()}.srt`, srt);
+      saveFile(`${baseName()}.srt`, srt).catch((error: unknown) => {
+        console.error(error);
+        set({ message: { kind: 'error', text: 'Não foi possível salvar o SRT.' } });
+      });
     },
 
     exportMp4: () =>
@@ -277,7 +280,7 @@ const createEditor: StateCreator<EditorState, [['temporal', unknown]]> = (set, g
             onProgress: (progress) => set({ task: { label: 'Exportando MP4', progress } }),
           },
         );
-        downloadFile(`${baseName()}-legendado.mp4`, result.video);
+        if (!(await saveFile(`${baseName()}-legendado.mp4`, result.video))) return;
         const text =
           result.audio === 'transcoded'
             ? 'MP4 exportado. O áudio precisou ser convertido.'
