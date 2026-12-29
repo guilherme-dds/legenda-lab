@@ -55,11 +55,19 @@ O editor passou a abrir o vídeo pelo caminho original, pelo botão ou arrastand
 - **Gravação em partes:** enviar o MP4 de 1 GB de uma vez levou a memória a 6 GB e derrubou a janela. Em partes de 8 MB, ele foi salvo inteiro. A gravação usa um arquivo `.part`, trocado pelo definitivo só no fim.
 - **Tempo para salvar:** depende do disco. O envio passa de 80 MB/s, mas o disco do teste ficou mais lento que isso depois dos primeiros 400 MB.
 
+## Etapa 7: projetos em arquivos
+
+Cada projeto do app é um arquivo `.legenda` em `Documentos\Legenda Lab`. Os projetos que estavam nos dados internos da janela viram arquivos na primeira abertura, e os originais ficam onde estavam.
+
+- **Gravar:** 6 a 13 ms com 500 legendas (133 kB). O arquivo anterior só é trocado quando o novo está no disco.
+- **Listar:** 12 ms com mais de 100 projetos, pois só a primeira linha de cada um é lida. A primeira leitura levou 0,5 s.
+- **Levar entre web e app:** "Exportar projeto" e "Abrir projeto". O arquivo exportado não leva o caminho do vídeo.
+- **Segurança:** o app só reabre um vídeo que o usuário já escolheu. Um caminho desconhecido é recusado sem consulta ao disco, porque consultar um caminho de rede já contataria outro computador.
+
 ## O que falta para o app completo
 
-1. **Projetos em arquivos.** Hoje ficam nos dados internos da janela, separados dos projetos do navegador.
-2. **Textos da interface** que falam em "navegador".
-3. **Testes do app de verdade.** O Playwright testa o editor com o lado Rust simulado. A inspeção de rede dele derruba a janela ao enviar arquivos grandes; com uma conexão sem inspeção isso não acontece.
+1. **Textos da interface** que falam em "navegador".
+2. **Testes do app de verdade.** O Playwright testa o editor com o lado Rust simulado. A inspeção de rede dele derruba a janela ao enviar arquivos grandes; com uma conexão sem inspeção isso não acontece.
 
 ## O que não foi testado
 

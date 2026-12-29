@@ -9,6 +9,13 @@ fn main() {
         "cancel_save",
         "pick_video",
         "open_video",
+        "reopen_video",
+        "list_projects",
+        "read_project",
+        "create_project",
+        "save_project",
+        "rename_project",
+        "delete_project",
     ]);
     tauri_build::try_build(tauri_build::Attributes::new().app_manifest(commands))
         .expect("failed to prepare the app");

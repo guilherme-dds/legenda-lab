@@ -85,12 +85,22 @@ pub fn pick_video(window: WebviewWindow) -> Result<Option<Video>, String> {
     allow(&window, &path)
 }
 
-/// Opens a video without asking, but only one that the user has already chosen: dropped on the
-/// window, which Tauri allows by itself, or opened before.
+/// Opens a video that was dropped on the window, which Tauri allows by itself.
 #[tauri::command(async)]
 pub fn open_video(window: WebviewWindow, path: String) -> Result<Option<Video>, String> {
-    let known = History::of(&window).is_ok_and(|history| history.contains(&path));
-    if !known && !window.asset_protocol_scope().is_allowed(&path) {
+    if !window.asset_protocol_scope().is_allowed(&path) {
+        return Err("this file was not chosen by the user".into());
+    }
+    allow(&window, Path::new(&path))
+}
+
+/// Opens the video of a project without asking, but only one that the user has opened before.
+///
+/// A project may come from anyone. An unknown path is refused without a look at the disk, because
+/// a look at a network path would already contact that computer.
+#[tauri::command(async)]
+pub fn reopen_video(window: WebviewWindow, path: String) -> Result<Option<Video>, String> {
+    if !History::of(&window).is_ok_and(|history| history.contains(&path)) {
         return Err("this file was not chosen by the user".into());
     }
     allow(&window, Path::new(&path))

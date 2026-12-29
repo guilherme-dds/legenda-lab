@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 import { captionText, openVideoWithCaptions, VIDEO } from './editor';
 
@@ -65,7 +66,7 @@ test('asks for the video when there is no copy of it', async ({ page }) => {
 
   await projectRow(page, 'video').click();
   await expect(page.getByRole('heading', { name: 'Escolha o vídeo de novo' })).toBeVisible();
-  await page.locator('input[type=file]').setInputFiles(VIDEO);
+  await page.locator('input[type=file]').first().setInputFiles(VIDEO);
   await expect(captionText(page, 1)).toHaveValue('Toda boa história');
 });
 
@@ -96,4 +97,32 @@ test('a saved style can be used again', async ({ page }) => {
   await page.getByRole('radio', { name: 'Clássico' }).click();
   await page.getByRole('button', { name: 'Meu Glow', exact: true }).click();
   await expect(page.getByRole('radio', { name: 'Glow' })).toBeChecked();
+});
+
+test('a project goes to a file and comes back from it', async ({ page }) => {
+  await openVideoWithCaptions(page);
+  await editFirstCaption(page, 'Texto que eu mudei');
+  await expect(saved(page)).toBeVisible();
+  await page.getByRole('button', { name: 'Projetos' }).click();
+  const download = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Exportar video' }).click();
+  const file = await download;
+  expect(file.suggestedFilename()).toBe('video.legenda');
+  const buffer = readFileSync(await file.path());
+
+  page.on('dialog', (dialog) => void dialog.accept());
+  await page.getByRole('button', { name: 'Excluir video' }).click();
+  await expect(page.getByText('Seus projetos aparecem aqui')).toBeVisible();
+
+  const input = page.locator('input[type=file]').first();
+  await input.setInputFiles({ name: 'ruim.legenda', mimeType: '', buffer: Buffer.from('{}') });
+  await expect(page.getByText('não é um projeto do Legenda Lab')).toBeVisible();
+
+  await input.setInputFiles({ name: 'De volta.legenda', mimeType: '', buffer });
+  await expect(page.getByRole('heading', { name: 'Escolha o vídeo de novo' })).toBeVisible();
+  await input.setInputFiles(VIDEO);
+  await expect(captionText(page, 1)).toHaveValue('Texto que eu mudei');
+  await expect(captionText(page, 2)).toHaveValue('começa assim');
+  await page.getByRole('button', { name: 'Projetos' }).click();
+  await expect(projectRow(page, 'De volta')).toBeVisible();
 });

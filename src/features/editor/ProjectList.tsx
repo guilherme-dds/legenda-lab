@@ -1,4 +1,5 @@
-import { PencilIcon, Trash2Icon } from 'lucide-react';
+import { isTauri } from '@tauri-apps/api/core';
+import { DownloadIcon, FolderOpenIcon, PencilIcon, Trash2Icon } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -7,7 +8,9 @@ import { formatTime } from '@/core/time';
 import type { ProjectSummary } from '@/storage/database';
 import { renameProject, watchProjects } from '@/storage/projects';
 import { useEditorStore } from '@/store/editor-store';
-import { deleteProject, openProject } from '@/store/projects';
+import { deleteProject, exportProject, openProject } from '@/store/projects';
+import { FileButton } from './FileButton';
+import { PROJECT_ACCEPT } from './open-file';
 import { useStored } from './use-stored';
 
 function RenameField({ project, onDone }: { project: ProjectSummary; onDone: () => void }) {
@@ -69,9 +72,19 @@ function ProjectRow({ project, now }: { project: ProjectSummary; now: number }) 
             <span className="block truncate text-xs text-muted-foreground tabular-nums">
               {formatTime(duration).split('.')[0]} · {captionCount}{' '}
               {captionCount === 1 ? 'legenda' : 'legendas'} ·{' '}
-              {hasVideo ? formatBytes(videoSize) : 'sem cópia do vídeo'}
+              {hasVideo ? formatBytes(videoSize) : 'falta o vídeo'}
             </span>
           </button>
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            className="text-muted-foreground"
+            aria-label={`Exportar ${name}`}
+            title="Exportar projeto"
+            onClick={() => void exportProject(id)}
+          >
+            <DownloadIcon />
+          </Button>
           <Button
             variant="ghost"
             size="icon-sm"
@@ -105,10 +118,26 @@ function StorageUse({ projects }: { projects: ProjectSummary[] }) {
   }, [projects]);
   if (!estimate?.quota) return null;
   return (
-    <p className="p-4 text-xs text-pretty text-muted-foreground">
+    <p className="px-4 pb-4 text-xs text-pretty text-muted-foreground">
       {formatBytes(estimate.usage ?? 0)} usados de {formatBytes(estimate.quota)}, com o modelo de
       transcrição. Limpar os dados do navegador apaga os projetos.
     </p>
+  );
+}
+
+function OpenProjectButton() {
+  const busy = useEditorStore((state) => state.task !== null);
+  return (
+    <FileButton
+      accept={PROJECT_ACCEPT}
+      variant="secondary"
+      size="sm"
+      className="m-4 self-start"
+      disabled={busy}
+    >
+      <FolderOpenIcon />
+      Abrir projeto
+    </FileButton>
   );
 }
 
@@ -118,10 +147,14 @@ export function ProjectList() {
   if (!projects) return null;
   if (projects.length === 0) {
     return (
-      <p className="p-4 text-sm text-pretty text-muted-foreground">
-        Seus projetos aparecem aqui. Eles são salvos sozinhos neste navegador assim que o vídeo tem
-        legendas.
-      </p>
+      <>
+        <p className="px-4 pt-4 text-sm text-pretty text-muted-foreground">
+          Seus projetos aparecem aqui. Eles são salvos sozinhos{' '}
+          {isTauri() ? 'em Documentos\\Legenda Lab' : 'neste navegador'} assim que o vídeo tem
+          legendas.
+        </p>
+        <OpenProjectButton />
+      </>
     );
   }
   return (
@@ -131,7 +164,14 @@ export function ProjectList() {
           <ProjectRow key={project.id} project={project} now={now} />
         ))}
       </ul>
-      <StorageUse projects={projects} />
+      <OpenProjectButton />
+      {isTauri() ? (
+        <p className="px-4 pb-4 text-xs text-pretty text-muted-foreground">
+          Cada projeto é um arquivo em Documentos\Legenda Lab.
+        </p>
+      ) : (
+        <StorageUse projects={projects} />
+      )}
     </div>
   );
 }

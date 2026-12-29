@@ -51,7 +51,7 @@ export function DropArea({ children }: { children: ReactNode }) {
       {children}
       {dragging && (
         <div className="pointer-events-none absolute inset-3 z-50 grid place-items-center rounded-lg border-2 border-dashed border-primary bg-background/85 text-lg font-semibold">
-          Solte o vídeo, o SRT ou a fonte
+          Solte o vídeo, o projeto, o SRT ou a fonte
         </div>
       )}
     </div>

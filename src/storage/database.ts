@@ -1,23 +1,18 @@
 import Dexie, { liveQuery, type EntityTable } from 'dexie';
 import type { CaptionStyle } from '@/core/caption-style';
-import type { Framing } from '@/core/frame';
-import type { Caption } from '@/core/types';
+import type { ProjectHeader, ProjectWork } from '@/core/project-file';
 
 /** What the list of projects shows. The heavy parts live in their own tables. */
-export type ProjectSummary = {
+export type ProjectSummary = ProjectHeader & {
   id: string;
   name: string;
   updatedAt: number;
-  duration: number;
-  captionCount: number;
-  videoName: string;
-  videoSize: number;
   /** False when the video must be chosen again, as when there was no room for a copy of it. */
   hasVideo: boolean;
-  /** Where the video is, in the desktop app, which needs no copy. */
-  videoPath?: string;
 };
-export type ProjectWork = { captions: readonly Caption[]; style: CaptionStyle; framing: Framing };
+export type NewProject = Omit<ProjectSummary, 'id' | 'updatedAt' | 'captionCount' | 'hasVideo'>;
+/** `file` is the copy of the video that a browser has. */
+export type StoredProject = { summary: ProjectSummary; work: ProjectWork; file?: File };
 export type SavedStyle = { id: string; name: string; style: CaptionStyle };
 
 /** The schema only lists the indexes; every other field is stored too. */

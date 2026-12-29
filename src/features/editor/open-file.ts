@@ -1,14 +1,17 @@
+import { PROJECT_EXTENSION } from '@/core/project-file';
 import { fileName, openLocalVideo, pickLocalVideo, readLocalFile } from '@/lib/local-videos';
 import type { VideoFile } from '@/media/video-file';
 import { useEditorStore } from '@/store/editor-store';
-import { openNewVideo, openProject } from '@/store/projects';
+import { importProject, openNewVideo, openProject } from '@/store/projects';
 
 export const VIDEO_ACCEPT = 'video/*,.mkv';
 export const SRT_ACCEPT = '.srt';
 export const FONT_ACCEPT = '.otf,.ttf,.woff,.woff2';
+export const PROJECT_ACCEPT = PROJECT_EXTENSION;
 
 const isFont = (name: string) => /\.(otf|ttf|woff2?)$/i.test(name);
 const isSrt = (name: string) => /\.srt$/i.test(name);
+const isProject = (name: string) => name.toLowerCase().endsWith(PROJECT_EXTENSION);
 
 function openVideoFile(file: VideoFile): void {
   const { missingVideo } = useEditorStore.getState();
@@ -24,12 +27,14 @@ function openVideoFile(file: VideoFile): void {
   if (same) openProject(missingVideo.id, file).catch(console.error);
 }
 
-/** Opens a chosen or dropped file: SRT and fonts by extension, anything else as video. */
+/** Opens a chosen or dropped file: projects, SRT and fonts by extension, anything else as video. */
 export function openFile(file: File): void {
   const { task, video, importFont, importSrt, setMessage } = useEditorStore.getState();
   if (task) return;
   if (isFont(file.name)) {
     void importFont(file);
+  } else if (isProject(file.name)) {
+    void importProject(file);
   } else if (!isSrt(file.name)) {
     openVideoFile(file);
   } else if (!video) {
@@ -58,7 +63,7 @@ export const chooseVideo = () => openFound(pickLocalVideo);
 /** Like `openFile`, for the path of a file dropped on the desktop app. */
 export function openPath(path: string): Promise<void> {
   const name = fileName(path);
-  if (!isFont(name) && !isSrt(name)) {
+  if (!isFont(name) && !isSrt(name) && !isProject(name)) {
     return openFound(() => openLocalVideo(path), 'Solte um arquivo de vídeo, não uma pasta.');
   }
   return readLocalFile(path).then(openFile, (error: unknown) => {

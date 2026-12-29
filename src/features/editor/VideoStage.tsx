@@ -22,7 +22,7 @@ export function VideoStage({ videoRef }: { videoRef: RefObject<HTMLVideoElement 
           </h2>
           <p className="mb-2 text-sm text-pretty text-muted-foreground">
             {missingVideo
-              ? `As legendas de "${missingVideo.name}" estão salvas, mas ${missingVideo.videoPath ? 'o vídeo não está mais no mesmo lugar' : 'não há cópia do vídeo'}. Arraste ou escolha o arquivo ${missingVideo.videoName}.`
+              ? `As legendas de "${missingVideo.name}" estão salvas, mas ${missingVideo.videoPath ? 'o app não encontrou o vídeo' : 'falta o vídeo'}. Arraste ou escolha o arquivo ${missingVideo.videoName}.`
               : 'MP4, MOV, MKV ou WebM de até 2 GB. O vídeo não sai do seu computador.'}
           </p>
           {isTauri() ? (

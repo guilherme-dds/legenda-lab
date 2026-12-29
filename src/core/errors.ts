@@ -8,6 +8,8 @@ export type AppErrorCode =
   | 'model-download'
   | 'out-of-memory'
   | 'invalid-timestamps'
+  | 'invalid-project'
+  | 'newer-project'
   | 'unknown';
 
 export class AppError extends Error {

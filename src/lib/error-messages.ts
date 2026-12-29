@@ -13,6 +13,9 @@ const MESSAGES: Record<AppErrorCode, string> = {
     'Falha ao baixar o modelo de transcrição. Verifique sua conexão e tente de novo.',
   'out-of-memory': 'Faltou memória. Feche outras abas ou use um vídeo menor.',
   'invalid-timestamps': 'O modelo devolveu tempos inválidos. Tente transcrever de novo.',
+  'invalid-project': 'Este arquivo não é um projeto do Legenda Lab ou está danificado.',
+  'newer-project':
+    'Este projeto foi salvo por uma versão mais nova do Legenda Lab. Atualize o app.',
   unknown: 'Algo deu errado. Tente de novo.',
 };
 

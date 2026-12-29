@@ -84,6 +84,8 @@ flowchart LR
 - **O histórico guarda referências, não cópias.** As edições nunca alteram o objeto antigo, então cada passo reaproveita as legendas que não mudaram. Um arraste inteiro conta como [um passo só](src/store/history.ts).
 - **O vídeo é salvo à parte das legendas.** O navegador não deixa a página reabrir um arquivo do computador, então o app [guarda uma cópia](src/storage/projects.ts). Se faltar espaço, só ela fica de fora: as legendas são salvas e o app pede o arquivo ao reabrir.
 - **No app, o vídeo é lido de onde está.** A [janela em Rust](src-tauri/src/videos.rs) só libera os arquivos que o usuário escolheu ou arrastou, e o editor [pede vários pedaços ao mesmo tempo](src/media/local-source.ts). O projeto guarda o caminho em vez de uma cópia.
+- **No app, cada projeto é um arquivo.** Os `.legenda` ficam em `Documentos\Legenda Lab`. A [primeira linha](src/core/project-file.ts) traz o que a lista mostra, então listar não lê as legendas. A gravação [só troca o arquivo quando o novo está completo](src-tauri/src/projects.rs).
+- **Um projeto pode ir da web para o app e voltar.** O arquivo é conferido campo por campo ao abrir, e um caminho de vídeo vindo de fora é ignorado.
 - **Só uma aba grava cada projeto.** Um [Web Lock](src/storage/project-lock.ts) reserva o projeto, e o navegador o libera sozinho quando a aba fecha ou trava.
 - **Corrigir uma palavra não perde a sincronia.** Se o número de palavras não muda, cada uma mantém o próprio tempo.
 
