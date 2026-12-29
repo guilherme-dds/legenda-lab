@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
-import { captionText, SRT, VIDEO } from './editor';
+import { parseProject } from '@/core/project-file';
+import { captionText, openVideoWithCaptions, SRT, VIDEO } from './editor';
 
 const PATH = 'C:\\Vídeos\\edit do Scott.mp4';
 const MOVED = 'D:\\Outra pasta\\edit do Scott.mp4';
@@ -11,9 +12,12 @@ const files = new Map([
   [SUBTITLES, readFileSync(SRT)],
 ]);
 
+type Computer = { present: Set<string>; pick: string; projects: Map<string, string> };
+
 /** Stands in for the Rust side: the page runs as in the desktop app, with these files. */
-async function openApp(page: Page): Promise<{ present: Set<string>; pick: string }> {
-  const computer = { present: new Set(files.keys()), pick: PATH };
+async function openApp(page: Page): Promise<Computer> {
+  const projects = new Map<string, string>();
+  const computer: Computer = { present: new Set(files.keys()), pick: PATH, projects };
   await page.route('**/__disk/**', async (route) => {
     const url = new URL(route.request().url());
     const content = files.get(decodeURIComponent(url.pathname.slice('/__disk/'.length)));
@@ -32,6 +36,32 @@ async function openApp(page: Page): Promise<{ present: Set<string>; pick: string
       body: content.subarray(start, end),
     });
   });
+  await page.exposeFunction(
+    'useProjects',
+    (command: string, { name = '', newName = '', content = '' }: Record<string, string>) => {
+      const text = projects.get(name) ?? '';
+      switch (command) {
+        case 'list_projects':
+          return [...projects].map(([found, saved]) => ({
+            name: found,
+            modified: Date.now(),
+            header: saved.split('\n')[0],
+          }));
+        case 'read_project':
+          return text;
+        case 'rename_project':
+          projects.delete(name);
+          projects.set(newName, text);
+          return newName;
+        case 'delete_project':
+          projects.delete(name);
+          return null;
+        default:
+          projects.set(name, content);
+          return name;
+      }
+    },
+  );
   await page.exposeFunction('findOnComputer', (path: string | null) => {
     const found = path ?? computer.pick;
     if (!computer.present.has(found)) return null;
@@ -51,6 +81,7 @@ async function openApp(page: Page): Promise<{ present: Set<string>; pick: string
       list_fonts: () => [],
       pick_video: () => find(null),
       open_video: ({ path }) => find(path ?? null),
+      reopen_video: ({ path }) => find(path ?? null),
       start_save: ({ name }) => saves.push({ name, pieces: [], state: 'open' }) > 0,
       write_save: (piece) => {
         if (!(piece instanceof ArrayBuffer)) throw new Error('Expected bytes');
@@ -82,6 +113,10 @@ async function openApp(page: Page): Promise<{ present: Set<string>; pick: string
           return handlers.size;
         },
         invoke: (command: string, args: Args) => {
+          if (/_projects?$/.test(command)) {
+            type Use = (command: string, args: Args) => Promise<unknown>;
+            return (window as unknown as { useProjects: Use }).useProjects(command, args ?? {});
+          }
           const run = commands[command];
           return run
             ? Promise.resolve(run(args))
@@ -135,6 +170,69 @@ test('a project opens its video again from where it is, without a copy', async (
   await expect(page.locator('video')).toHaveAttribute('src', /__disk.*edit%20do%20Scott/);
 });
 
+test('each project is a file that is renamed and deleted with it', async ({ page }) => {
+  const { projects } = await openApp(page);
+  await openWithCaptions(page);
+  expect([...projects.keys()]).toEqual(['edit do Scott']);
+  const { header, work } = parseProject(projects.get('edit do Scott') ?? '');
+  expect(header).toMatchObject({ videoName: 'edit do Scott.mp4', videoPath: PATH });
+
+  await captionText(page, 1).fill('Outro texto');
+  await captionText(page, 1).press('Enter');
+  await expect(() => {
+    const saved = parseProject(projects.get('edit do Scott') ?? '');
+    expect(saved.work.captions[0]?.words.map(({ text }) => text)).toEqual(['Outro', 'texto']);
+    expect(saved.work.captions).toHaveLength(work.captions.length);
+    expect(saved.header).toEqual(header);
+  }).toPass();
+
+  await page.getByRole('button', { name: 'Projetos' }).click();
+  await page.getByRole('button', { name: 'Renomear edit do Scott' }).click();
+  await page.getByRole('textbox', { name: 'Nome do projeto' }).fill('Parte 1/2');
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('button', { name: /^Parte 1-2 / })).toBeVisible();
+
+  page.on('dialog', (dialog) => void dialog.accept());
+  await page.getByRole('button', { name: 'Excluir Parte 1-2' }).click();
+  await expect(page.getByText('Seus projetos aparecem aqui')).toBeVisible();
+  expect(projects.size).toBe(0);
+});
+
+test('projects from the database of the window become files once', async ({ page }) => {
+  await openVideoWithCaptions(page);
+  await expect(page.getByText('Salvo', { exact: true })).toBeVisible();
+
+  const { projects } = await openApp(page);
+  const project = page.getByRole('button', { name: /^video / });
+  await expect(project).toHaveCount(1);
+  expect(parseProject(projects.get('video') ?? '').work.captions[0]?.words[0]?.text).toBe('Toda');
+  projects.set('video', projects.get('video') ?? '');
+  await page.reload();
+  await expect(project).toHaveCount(1);
+  expect(projects.size).toBe(1);
+});
+
+test('a project from elsewhere asks for its video instead of following its path', async ({
+  page,
+}) => {
+  const { projects } = await openApp(page);
+  await openWithCaptions(page);
+  const text = projects.get('edit do Scott') ?? '';
+  await page.getByRole('button', { name: 'Projetos' }).click();
+  await page
+    .locator('input[type=file]')
+    .first()
+    .setInputFiles({ name: 'de fora.legenda', mimeType: '', buffer: Buffer.from(text) });
+
+  await expect(page.getByRole('heading', { name: 'Escolha o vídeo de novo' })).toBeVisible();
+  expect(parseProject(projects.get('de fora') ?? '').header.videoPath).toBeUndefined();
+  await page.getByRole('button', { name: 'Escolher vídeo' }).click();
+  await expect(captionText(page, 1)).toHaveValue('Toda boa história');
+  await expect(() => {
+    expect(parseProject(projects.get('de fora') ?? '').header.videoPath).toBe(PATH);
+  }).toPass();
+});
+
 test('a dropped video opens too', async ({ page }) => {
   await openApp(page);
   await expect(page.getByRole('button', { name: 'Escolher vídeo' })).toBeVisible();
@@ -153,7 +251,7 @@ test('asks for a video that was moved and remembers its new place', async ({ pag
 
   const project = page.getByRole('button', { name: /^edit do Scott / });
   await project.click();
-  await expect(page.getByText('o vídeo não está mais no mesmo lugar')).toBeVisible();
+  await expect(page.getByText('o app não encontrou o vídeo')).toBeVisible();
   await page.getByRole('button', { name: 'Escolher vídeo' }).click();
   await expect(captionText(page, 1)).toHaveValue('Toda boa história');
 
