@@ -1,11 +1,12 @@
 import type { CaptionStyle } from '@/core/caption-style';
 import type { Framing } from '@/core/frame';
 import type { Caption } from '@/core/types';
+import type { VideoFile } from '@/media/video-file';
 import type { FontFile } from '@/rendering/register-font';
 import { runWorkerTask } from '@/workers/run-worker-task';
 
 export type ExportRequest = {
-  file: Blob;
+  file: VideoFile;
   captions: readonly Caption[];
   style: CaptionStyle;
   framing: Framing;

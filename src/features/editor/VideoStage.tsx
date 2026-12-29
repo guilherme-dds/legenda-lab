@@ -1,9 +1,10 @@
+import { isTauri } from '@tauri-apps/api/core';
 import { FilmIcon } from 'lucide-react';
 import type { RefObject } from 'react';
 import { Button } from '@/components/ui/button';
 import { useEditorStore } from '@/store/editor-store';
 import { FileButton } from './FileButton';
-import { VIDEO_ACCEPT } from './open-file';
+import { chooseVideo, VIDEO_ACCEPT } from './open-file';
 import { VideoPreview } from './VideoPreview';
 
 export function VideoStage({ videoRef }: { videoRef: RefObject<HTMLVideoElement | null> }) {
@@ -21,12 +22,18 @@ export function VideoStage({ videoRef }: { videoRef: RefObject<HTMLVideoElement 
           </h2>
           <p className="mb-2 text-sm text-pretty text-muted-foreground">
             {missingVideo
-              ? `As legendas de "${missingVideo.name}" estão salvas, mas não há cópia do vídeo. Arraste ou escolha o arquivo ${missingVideo.videoName}.`
+              ? `As legendas de "${missingVideo.name}" estão salvas, mas ${missingVideo.videoPath ? 'o vídeo não está mais no mesmo lugar' : 'não há cópia do vídeo'}. Arraste ou escolha o arquivo ${missingVideo.videoName}.`
               : 'MP4, MOV, MKV ou WebM de até 2 GB. O vídeo não sai do seu computador.'}
           </p>
-          <FileButton accept={VIDEO_ACCEPT} size="lg" disabled={busy}>
-            Escolher vídeo
-          </FileButton>
+          {isTauri() ? (
+            <Button size="lg" disabled={busy} onClick={() => void chooseVideo()}>
+              Escolher vídeo
+            </Button>
+          ) : (
+            <FileButton accept={VIDEO_ACCEPT} size="lg" disabled={busy}>
+              Escolher vídeo
+            </FileButton>
+          )}
           {missingVideo && (
             <Button variant="ghost" onClick={() => useEditorStore.setState({ missingVideo: null })}>
               Cancelar
