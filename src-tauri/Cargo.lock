@@ -1532,7 +1532,7 @@ dependencies = [
 name = "legenda-lab"
 version = "1.0.0"
 dependencies = [
- "percent-encoding",
+ "serde",
  "tauri",
  "tauri-build",
  "tauri-plugin-dialog",

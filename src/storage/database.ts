@@ -12,8 +12,10 @@ export type ProjectSummary = {
   captionCount: number;
   videoName: string;
   videoSize: number;
-  /** False when there was no room for a copy of the video. */
+  /** False when the video must be chosen again, as when there was no room for a copy of it. */
   hasVideo: boolean;
+  /** Where the video is, in the desktop app, which needs no copy. */
+  videoPath?: string;
 };
 export type ProjectWork = { captions: readonly Caption[]; style: CaptionStyle; framing: Framing };
 export type SavedStyle = { id: string; name: string; style: CaptionStyle };

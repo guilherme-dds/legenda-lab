@@ -26,6 +26,7 @@ import { loadLocalFonts } from '@/lib/local-fonts';
 import { extractAudio } from '@/media/extract-audio';
 import { extractPeaks } from '@/media/extract-peaks';
 import type { VideoInfo } from '@/media/inspect-video';
+import { isLocalVideo, type VideoFile } from '@/media/video-file';
 import { registerFont, type FontFile } from '@/rendering/register-font';
 import { loadFontFiles, saveFontFile } from '@/storage/font-files';
 import type { ProjectSummary } from '@/storage/database';
@@ -33,7 +34,7 @@ import { WhisperTranscriber } from '@/transcription/whisper-transcriber';
 import { gestureCaptions, historyOptions, isGestureActive, type Work } from './history';
 
 export type Language = 'pt' | 'en';
-export type LoadedVideo = VideoInfo & { file: File; url: string };
+export type LoadedVideo = VideoInfo & { file: VideoFile; url: string };
 type Message = { kind: 'error' | 'info'; text: string };
 /** `progress` goes from 0 to 1 and is null while it cannot be measured. */
 type Task = { label: string; progress: number | null };
@@ -64,7 +65,7 @@ type EditorState = Selection & {
   activeWordId: string | null;
 
   /** Starts from scratch, or from a stored project. */
-  openVideo: (file: File, stored?: StoredProject) => Promise<void>;
+  openVideo: (file: VideoFile, stored?: StoredProject) => Promise<void>;
   closeVideo: () => void;
   transcribe: () => Promise<void>;
   cancelTask: () => void;
@@ -168,7 +169,7 @@ const createEditor: StateCreator<EditorState, [['temporal', unknown]]> = (set, g
   }
 
   /** Runs in the background, because the waveform is a help and the editor works without it. */
-  async function loadPeaks(file: File) {
+  async function loadPeaks(file: VideoFile) {
     const current = new AbortController();
     peaksController = current;
     try {
@@ -202,7 +203,8 @@ const createEditor: StateCreator<EditorState, [['temporal', unknown]]> = (set, g
         // Loaded on demand, because the video library is a large part of the code.
         const { inspectVideo } = await import('@/media/inspect-video');
         const info = await inspectVideo(file);
-        setVideo({ ...info, file, url: URL.createObjectURL(file) }, stored);
+        const url = isLocalVideo(file) ? file.url : URL.createObjectURL(file);
+        setVideo({ ...info, file, url }, stored);
         if (info.hasAudio) void loadPeaks(file);
       }),
     closeVideo: () => {

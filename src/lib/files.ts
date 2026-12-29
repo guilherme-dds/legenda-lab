@@ -20,12 +20,28 @@ function downloadFile(name: string, content: Blob): void {
   setTimeout(() => URL.revokeObjectURL(url), 10_000);
 }
 
+/** Sending a whole video at once takes several times its size in memory. */
+const PIECE_BYTES = 8 * 1024 ** 2;
+
+/** The desktop side is in src-tauri/src/files.rs. */
+async function saveOnDesktop(name: string, content: Blob): Promise<boolean> {
+  if (!(await invoke<boolean>('start_save', { name }))) return false;
+  try {
+    for (let start = 0; start < content.size; start += PIECE_BYTES) {
+      const piece = await content.slice(start, start + PIECE_BYTES).arrayBuffer();
+      await invoke('write_save', piece);
+    }
+    await invoke('finish_save');
+  } catch (error) {
+    await invoke('cancel_save').catch(console.error);
+    throw error;
+  }
+  return true;
+}
+
 /** Browsers download the file; the desktop app asks where to save. False when the user gives up. */
 export async function saveFile(name: string, content: Blob): Promise<boolean> {
-  if (isTauri()) {
-    const bytes = new Uint8Array(await content.arrayBuffer());
-    return invoke<boolean>('save_file', bytes, { headers: { name: encodeURIComponent(name) } });
-  }
+  if (isTauri()) return saveOnDesktop(name, content);
   downloadFile(name, content);
   return true;
 }

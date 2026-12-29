@@ -1,3 +1,5 @@
+import { openLocalVideo } from '@/lib/local-videos';
+import type { VideoFile } from '@/media/video-file';
 import type { ProjectWork } from '@/storage/database';
 import { lockProject } from '@/storage/project-lock';
 import { useEditorStore } from './editor-store';
@@ -34,7 +36,7 @@ function setLock(release: (() => void) | null) {
   releaseLock = release;
 }
 
-async function copyVideo(id: string, file: File) {
+async function keepVideo(id: string, file: VideoFile) {
   const { saveVideo } = await loadStorage();
   if (await saveVideo(id, file)) return;
   setState({
@@ -74,7 +76,7 @@ async function save(): Promise<void> {
       setLock(await lockProject(id));
       setState({ project: { id, name } });
       // Not awaited: a long video must not hold back the captions.
-      copyVideo(id, video.file).catch(console.error);
+      keepVideo(id, video.file).catch(console.error);
     }
     saved = work;
     setState({ saveState: hasUnsavedWork() ? 'saving' : 'saved' });
@@ -141,20 +143,31 @@ async function canLeave(): Promise<boolean> {
 }
 
 /** Opens a video that starts a new project. */
-export async function openNewVideo(file: File): Promise<void> {
+export async function openNewVideo(file: VideoFile): Promise<void> {
   if (!(await canLeave())) return;
   const { openVideo, video } = getState();
   await openVideo(file);
   if (getState().video !== video) setLock(null);
 }
 
-/** `file` is only needed when the browser has no copy of the video. */
-export async function openProject(id: string, file?: File): Promise<void> {
+async function findVideo(path: string): Promise<VideoFile | null> {
+  try {
+    return await openLocalVideo(path);
+  } catch (error) {
+    // Choosing the video again also works when the app may no longer open it by itself.
+    console.error(error);
+    return null;
+  }
+}
+
+/** `file` is only needed when the video of the project cannot be found. */
+export async function openProject(id: string, file?: VideoFile): Promise<void> {
   if (!(await canLeave())) return;
   const stored = await (await loadStorage()).loadProject(id);
   if (!stored) return;
   const { summary, work } = stored;
-  const source = stored.file ?? file;
+  const { videoPath } = summary;
+  const source = file ?? stored.file ?? (videoPath ? await findVideo(videoPath) : null);
   if (!source) {
     setState({ missingVideo: summary });
     return;
@@ -181,9 +194,17 @@ export async function openProject(id: string, file?: File): Promise<void> {
         text: 'Este projeto está aberto em outra aba. O que você mudar aqui não será salvo.',
       },
     });
-  } else if (!stored.file) {
-    copyVideo(id, source).catch(console.error);
+    return;
   }
+  if (!file && source.size !== summary.videoSize) {
+    setState({
+      message: {
+        kind: 'info',
+        text: 'O vídeo mudou desde a última vez. Confira se as legendas ainda acompanham a fala.',
+      },
+    });
+  }
+  if (source !== stored.file) keepVideo(id, source).catch(console.error);
 }
 
 export async function closeProject(): Promise<void> {

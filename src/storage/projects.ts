@@ -1,5 +1,6 @@
 import { completeStyle } from '@/core/caption-style';
 import { extendHolds } from '@/core/captions';
+import { isLocalVideo, type LocalVideo, type VideoFile } from '@/media/video-file';
 import { db, watch, type ProjectSummary, type ProjectWork } from './database';
 
 /** Room left for captions and the transcription model when a video is copied. */
@@ -30,8 +31,24 @@ export async function saveWork(id: string, work: ProjectWork): Promise<void> {
   });
 }
 
-/** Copies the video into the browser, which cannot reopen a file of the computer by itself. */
-export async function saveVideo(projectId: string, file: File): Promise<boolean> {
+async function savePath(projectId: string, { path, name, size }: LocalVideo): Promise<void> {
+  await db.projects.update(projectId, {
+    hasVideo: true,
+    videoPath: path,
+    videoName: name,
+    videoSize: size,
+  });
+}
+
+/**
+ * Keeps the way back to the video. A browser cannot reopen a file of the computer by itself, so it
+ * needs a copy. False when there is no room for it.
+ */
+export async function saveVideo(projectId: string, file: VideoFile): Promise<boolean> {
+  if (isLocalVideo(file)) {
+    await savePath(projectId, file);
+    return true;
+  }
   const { quota = 0, usage = 0 } = await navigator.storage.estimate();
   if (quota - usage < file.size + SPARE_BYTES) return false;
   try {

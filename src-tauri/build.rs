@@ -3,8 +3,12 @@ fn main() {
     let commands = tauri_build::AppManifest::new().commands(&[
         "list_fonts",
         "read_font",
+        "start_save",
+        "write_save",
+        "finish_save",
+        "cancel_save",
         "pick_video",
-        "save_file",
+        "open_video",
     ]);
     tauri_build::try_build(tauri_build::Attributes::new().app_manifest(commands))
         .expect("failed to prepare the app");
