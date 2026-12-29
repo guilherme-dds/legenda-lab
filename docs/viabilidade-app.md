@@ -35,21 +35,35 @@ Teste feito em 28/12/2026, na branch `teste/tauri`, para saber se o editor da we
 
 ## Como ficou o código
 
-- `src-tauri/`: a janela e quatro comandos em Rust, para listar e ler fontes, escolher um vídeo e salvar um arquivo.
+- `src-tauri/`: a janela e os comandos em Rust, para listar e ler fontes, abrir vídeos e salvar arquivos.
 - `src/lib/local-fonts.ts` e `src/lib/files.ts` escolhem entre app e navegador. O resto do editor não sabe onde está rodando.
-- **Segurança:** a página não tem acesso livre ao disco. Só lê fontes instaladas e o vídeo escolhido, e só grava onde o usuário indicar na janela de salvar.
+- **Segurança:** a página não tem acesso livre ao disco. Só lê fontes instaladas e o que o usuário escolheu ou arrastou, e só grava onde o usuário indicar na janela de salvar.
+
+## Etapa 6: vídeo sem cópia
+
+O editor passou a abrir o vídeo pelo caminho original, pelo botão ou arrastando. O projeto guarda só o caminho, e o app pede o arquivo de novo se ele mudar de lugar. O teste usou um vídeo de 506 MB, com 6 min 22 s em 2560 × 1440 a 60 quadros por segundo.
+
+| Medida                               | Resultado  |
+| ------------------------------------ | ---------- |
+| Abrir o vídeo                        | 0,2 s      |
+| Reabrir pelo projeto                 | 0,2 s      |
+| Pular para outro ponto               | 0,1–0,3 s  |
+| Transcrever, com o modelo já baixado | 1 min 50 s |
+| Gerar o MP4                          | 1 min 25 s |
+
+- **Leitura:** pedir vários pedaços ao mesmo tempo leva 2,4 s para percorrer o arquivo todo, contra 4,0 s um por vez.
+- **Gravação em partes:** enviar o MP4 de 1 GB de uma vez levou a memória a 6 GB e derrubou a janela. Em partes de 8 MB, ele foi salvo inteiro. A gravação usa um arquivo `.part`, trocado pelo definitivo só no fim.
+- **Tempo para salvar:** depende do disco. O envio passa de 80 MB/s, mas o disco do teste ficou mais lento que isso depois dos primeiros 400 MB.
 
 ## O que falta para o app completo
 
-1. **Usar a leitura sem cópia no editor.** O comando existe e foi medido, mas o botão "Escolher vídeo" ainda usa o caminho da web, que guarda uma cópia.
-2. **Projetos em arquivos.** Hoje ficam nos dados internos da janela, separados dos projetos do navegador.
-3. **Exportações muito grandes.** O MP4 é montado na memória e enviado inteiro para ser salvo. O envio foi testado até 300 MB; o ideal é gravar em partes.
-4. **Textos da interface** que falam em "navegador".
-5. **Testes automáticos do app.** O Playwright controla a janela, mas a inspeção de rede dele derruba a página ao enviar arquivos grandes. Com uma conexão sem inspeção isso não acontece.
+1. **Projetos em arquivos.** Hoje ficam nos dados internos da janela, separados dos projetos do navegador.
+2. **Textos da interface** que falam em "navegador".
+3. **Testes do app de verdade.** O Playwright testa o editor com o lado Rust simulado. A inspeção de rede dele derruba a janela ao enviar arquivos grandes; com uma conexão sem inspeção isso não acontece.
 
 ## O que não foi testado
 
-- Vídeos longos e falta de memória
+- Vídeos acima de 506 MB e falta de memória
 - Computador sem placa de vídeo dedicada ou sem WebGPU
 - Instalador baixado da internet, com o aviso do SmartScreen
 - Uso manual com um vídeo real
