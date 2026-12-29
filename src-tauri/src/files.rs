@@ -8,14 +8,14 @@ use tauri::{ipc::InvokeBody, ipc::Request, State, WebviewWindow};
 use tauri_plugin_dialog::DialogExt;
 
 /// A file being written next to its final place, so a failure never leaves half of it there.
-struct Saving {
+pub struct Saving {
     file: Option<File>,
     partial: PathBuf,
     path: PathBuf,
 }
 
 impl Saving {
-    fn start(path: PathBuf) -> io::Result<Self> {
+    pub fn start(path: PathBuf) -> io::Result<Self> {
         let mut partial = path.clone().into_os_string();
         partial.push(".part");
         let partial = PathBuf::from(partial);
@@ -26,14 +26,19 @@ impl Saving {
         })
     }
 
-    fn write(&mut self, content: &[u8]) -> io::Result<()> {
+    pub fn write(&mut self, content: &[u8]) -> io::Result<()> {
         match &mut self.file {
             Some(file) => file.write_all(content),
             None => Err(io::Error::other("already finished")),
         }
     }
 
-    fn finish(mut self) -> io::Result<()> {
+    /// Waits until the disk really has the content.
+    pub fn sync(&self) -> io::Result<()> {
+        self.file.as_ref().map_or(Ok(()), File::sync_all)
+    }
+
+    pub fn finish(mut self) -> io::Result<()> {
         // Windows only renames a file that is closed.
         drop(self.file.take());
         fs::rename(&self.partial, &self.path)
@@ -68,12 +73,12 @@ pub fn start_save(
     current: State<'_, CurrentSave>,
     name: String,
 ) -> Result<bool, String> {
-    let chosen = window
-        .dialog()
-        .file()
-        .set_parent(&window)
-        .set_file_name(name)
-        .blocking_save_file();
+    let mut dialog = window.dialog().file().set_parent(&window);
+    // With a type, Windows adds the extension when the user leaves it out.
+    if let Some((_, extension)) = name.rsplit_once('.') {
+        dialog = dialog.add_filter(extension.to_uppercase(), &[extension]);
+    }
+    let chosen = dialog.set_file_name(&name).blocking_save_file();
     let Some(chosen) = chosen else {
         return Ok(false);
     };

@@ -12,9 +12,13 @@ const withUrl = (found: Found | null): LocalVideo | null =>
 export const pickLocalVideo = async (): Promise<LocalVideo | null> =>
   withUrl(await invoke<Found | null>('pick_video'));
 
-/** Opens a video that was dropped or chosen before. Null when it is not there any more. */
+/** Opens a video dropped on the window. Null when it is not a file. */
 export const openLocalVideo = async (path: string): Promise<LocalVideo | null> =>
   withUrl(await invoke<Found | null>('open_video', { path }));
+
+/** Opens the video of a project again. Null when it is not there any more. */
+export const reopenLocalVideo = async (path: string): Promise<LocalVideo | null> =>
+  withUrl(await invoke<Found | null>('reopen_video', { path }));
 
 /** Reads a small dropped file, such as an SRT or a font. */
 export async function readLocalFile(path: string): Promise<File> {

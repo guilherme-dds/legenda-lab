@@ -1,6 +1,13 @@
-import { openLocalVideo } from '@/lib/local-videos';
-import type { VideoFile } from '@/media/video-file';
-import type { ProjectWork } from '@/storage/database';
+import {
+  formatProject,
+  parseProject,
+  PROJECT_EXTENSION,
+  type ProjectWork,
+} from '@/core/project-file';
+import { describeError } from '@/lib/error-messages';
+import { saveFile } from '@/lib/files';
+import { reopenLocalVideo } from '@/lib/local-videos';
+import { isLocalVideo, type VideoFile } from '@/media/video-file';
 import { lockProject } from '@/storage/project-lock';
 import { useEditorStore } from './editor-store';
 
@@ -61,22 +68,21 @@ async function save(): Promise<void> {
     if (project) {
       await storage.saveWork(project.id, work);
     } else {
-      const id = crypto.randomUUID();
-      const name = video.file.name.replace(/\.[^.]+$/, '');
-      await storage.createProject(
+      const { duration, file } = video;
+      const { id, name } = await storage.createProject(
         {
-          id,
-          name,
-          duration: video.duration,
-          videoName: video.file.name,
-          videoSize: video.file.size,
+          name: file.name.replace(/\.[^.]+$/, ''),
+          duration,
+          videoName: file.name,
+          videoSize: file.size,
+          videoPath: isLocalVideo(file) ? file.path : undefined,
         },
         work,
       );
       setLock(await lockProject(id));
       setState({ project: { id, name } });
       // Not awaited: a long video must not hold back the captions.
-      keepVideo(id, video.file).catch(console.error);
+      if (!isLocalVideo(file)) keepVideo(id, file).catch(console.error);
     }
     saved = work;
     setState({ saveState: hasUnsavedWork() ? 'saving' : 'saved' });
@@ -150,9 +156,14 @@ export async function openNewVideo(file: VideoFile): Promise<void> {
   if (getState().video !== video) setLock(null);
 }
 
+function reportError(error: unknown): void {
+  console.error(error);
+  setState({ message: { kind: 'error', text: describeError(error) } });
+}
+
 async function findVideo(path: string): Promise<VideoFile | null> {
   try {
-    return await openLocalVideo(path);
+    return await reopenLocalVideo(path);
   } catch (error) {
     // Choosing the video again also works when the app may no longer open it by itself.
     console.error(error);
@@ -163,7 +174,8 @@ async function findVideo(path: string): Promise<VideoFile | null> {
 /** `file` is only needed when the video of the project cannot be found. */
 export async function openProject(id: string, file?: VideoFile): Promise<void> {
   if (!(await canLeave())) return;
-  const stored = await (await loadStorage()).loadProject(id);
+  const { loadProject } = await loadStorage();
+  const stored = await loadProject(id).catch(reportError);
   if (!stored) return;
   const { summary, work } = stored;
   const { videoPath } = summary;
@@ -223,4 +235,35 @@ export async function deleteProject(id: string): Promise<void> {
   }
   await (await loadStorage()).deleteProject(id);
   lock();
+}
+
+/** Saves a copy of a project to take to another place, such as from the browser to the app. */
+export async function exportProject(id: string): Promise<void> {
+  try {
+    const stored = await (await loadStorage()).loadProject(id);
+    if (!stored) return;
+    const { duration, captionCount, name, videoName, videoSize } = stored.summary;
+    // Without the path, which says nothing on another computer and may have the user's name.
+    const header = { duration, captionCount, videoName, videoSize };
+    const text = formatProject({ header, work: stored.work });
+    await saveFile(`${name}${PROJECT_EXTENSION}`, new Blob([text], { type: 'application/json' }));
+  } catch (error) {
+    reportError(error);
+  }
+}
+
+/** Opens a project file, which joins the list unless it is already there. */
+export async function importProject(file: File): Promise<void> {
+  try {
+    const text = await file.text();
+    const { header, work } = parseProject(text);
+    const { createProject, findSameProject } = await loadStorage();
+    const name = file.name.slice(0, -PROJECT_EXTENSION.length);
+    // The place of the video on another computer would be of no use here.
+    const project = { ...header, name, videoPath: undefined };
+    const id = (await findSameProject(name, text)) ?? (await createProject(project, work)).id;
+    await openProject(id);
+  } catch (error) {
+    reportError(error);
+  }
 }

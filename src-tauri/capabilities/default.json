@@ -12,6 +12,13 @@
     "allow-finish-save",
     "allow-cancel-save",
     "allow-pick-video",
-    "allow-open-video"
+    "allow-open-video",
+    "allow-reopen-video",
+    "allow-list-projects",
+    "allow-read-project",
+    "allow-create-project",
+    "allow-save-project",
+    "allow-rename-project",
+    "allow-delete-project"
   ]
 }

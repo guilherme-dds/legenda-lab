@@ -3,6 +3,7 @@
 
 mod files;
 mod fonts;
+mod projects;
 mod videos;
 
 fn main() {
@@ -18,6 +19,13 @@ fn main() {
             files::cancel_save,
             videos::pick_video,
             videos::open_video,
+            videos::reopen_video,
+            projects::list_projects,
+            projects::read_project,
+            projects::create_project,
+            projects::save_project,
+            projects::rename_project,
+            projects::delete_project,
         ])
         .run(tauri::generate_context!())
         .expect("failed to start the app");
