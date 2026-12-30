@@ -12,12 +12,18 @@ const files = new Map([
   [SUBTITLES, readFileSync(SRT)],
 ]);
 
-type Computer = { present: Set<string>; pick: string; projects: Map<string, string> };
+type Computer = {
+  present: Set<string>;
+  pick: string;
+  projects: Map<string, string>;
+  /** What Windows asked to open. */
+  opened: { name: string; content: string } | null;
+};
 
 /** Stands in for the Rust side: the page runs as in the desktop app, with these files. */
 async function openApp(page: Page): Promise<Computer> {
   const projects = new Map<string, string>();
-  const computer: Computer = { present: new Set(files.keys()), pick: PATH, projects };
+  const computer: Computer = { present: new Set(files.keys()), pick: PATH, projects, opened: null };
   await page.route('**/__disk/**', async (route) => {
     const url = new URL(route.request().url());
     const content = files.get(decodeURIComponent(url.pathname.slice('/__disk/'.length)));
@@ -62,6 +68,11 @@ async function openApp(page: Page): Promise<Computer> {
       }
     },
   );
+  await page.exposeFunction('takeOpened', () => {
+    const { opened } = computer;
+    computer.opened = null;
+    return opened;
+  });
   await page.exposeFunction('findOnComputer', (path: string | null) => {
     const found = path ?? computer.pick;
     if (!computer.present.has(found)) return null;
@@ -79,6 +90,10 @@ async function openApp(page: Page): Promise<Computer> {
       );
     const commands: Record<string, (args: Args) => unknown> = {
       list_fonts: () => [],
+      take_opened_project: () => (window as unknown as { takeOpened: () => unknown }).takeOpened(),
+      'plugin:window|destroy': () => {
+        document.title = 'closed';
+      },
       pick_video: () => find(null),
       open_video: ({ path }) => find(path ?? null),
       reopen_video: ({ path }) => find(path ?? null),
@@ -100,10 +115,7 @@ async function openApp(page: Page): Promise<Computer> {
     Object.assign(window, {
       isTauri: true,
       saves,
-      dropOnWindow: (path: string) => {
-        const payload = { paths: [path], position: { x: 0, y: 0 } };
-        listeners.get('tauri://drag-drop')?.({ event: 'tauri://drag-drop', id: 0, payload });
-      },
+      fire: (event: string, payload: unknown) => listeners.get(event)?.({ event, id: 0, payload }),
       __TAURI_EVENT_PLUGIN_INTERNALS__: { unregisterListener: () => {} },
       __TAURI_INTERNALS__: {
         metadata: { currentWindow: { label: 'main' }, currentWebview: { label: 'main' } },
@@ -113,7 +125,7 @@ async function openApp(page: Page): Promise<Computer> {
           return handlers.size;
         },
         invoke: (command: string, args: Args) => {
-          if (/_projects?$/.test(command)) {
+          if (!(command in commands) && /_projects?$/.test(command)) {
             type Use = (command: string, args: Args) => Promise<unknown>;
             return (window as unknown as { useProjects: Use }).useProjects(command, args ?? {});
           }
@@ -129,10 +141,18 @@ async function openApp(page: Page): Promise<Computer> {
   return computer;
 }
 
+/** An event from the Rust side. */
+const fire = (page: Page, event: string, payload: unknown = null) =>
+  page.evaluate(
+    ([name, content]) => {
+      type Fire = (event: unknown, payload: unknown) => void;
+      (window as unknown as { fire: Fire }).fire(name, content);
+    },
+    [event, payload],
+  );
+
 const drop = (page: Page, path: string) =>
-  page.evaluate((dropped) => {
-    (window as unknown as { dropOnWindow: (path: string) => void }).dropOnWindow(dropped);
-  }, path);
+  fire(page, 'tauri://drag-drop', { paths: [path], position: { x: 0, y: 0 } });
 
 async function openWithCaptions(page: Page) {
   await page.getByRole('button', { name: 'Escolher vídeo' }).click();
@@ -274,4 +294,53 @@ test('the MP4 is handed over in pieces to be saved', async ({ page }) => {
   expect(save).toMatchObject({ name: 'edit do Scott-legendado.mp4', state: 'finished' });
   expect(save?.pieces.length).toBeGreaterThan(0);
   expect(Math.max(...(save?.pieces ?? []))).toBeLessThanOrEqual(8 * 1024 ** 2);
+});
+
+test('a double clicked project opens, also when the app is already running', async ({ page }) => {
+  const computer = await openApp(page);
+  await openWithCaptions(page);
+  const content = computer.projects.get('edit do Scott') ?? '';
+  computer.projects.set('Parte 2', content.replace('"Toda"', '"Nenhuma"'));
+
+  await page.reload();
+  await expect(page.getByRole('button', { name: /^Parte 2 / })).toBeVisible();
+  computer.opened = { name: 'edit do Scott.legenda', content };
+  await page.reload();
+  await expect(captionText(page, 1)).toHaveValue('Toda boa história');
+
+  computer.opened = {
+    name: 'Parte 2.legenda',
+    content: computer.projects.get('Parte 2') ?? '',
+  };
+  await fire(page, 'project-opened');
+  await expect(captionText(page, 1)).toHaveValue('Nenhuma boa história');
+  await expect(page.getByText('Salvo', { exact: true })).toBeVisible();
+  // The one that is open does not open again, or it would find itself in use.
+  computer.opened = { name: 'Parte 2.legenda', content: computer.projects.get('Parte 2') ?? '' };
+  await fire(page, 'project-opened');
+  await expect.poll(() => computer.opened).toBeNull();
+  await expect(page.getByText('Salvo', { exact: true })).toBeVisible();
+  expect(computer.projects.size).toBe(2);
+});
+
+test('closing saves the last change and asks only during a task', async ({ page }) => {
+  const { projects } = await openApp(page);
+  await openWithCaptions(page);
+  await captionText(page, 1).fill('Última mudança');
+  await captionText(page, 1).press('Enter');
+  await fire(page, 'tauri://close-requested');
+  await expect(page).toHaveTitle('closed');
+  expect(projects.get('edit do Scott')).toContain('"Última"');
+
+  await page.evaluate(() => (document.title = 'open'));
+  const questions: string[] = [];
+  page.on('dialog', (dialog) => {
+    questions.push(dialog.message());
+    void dialog.dismiss();
+  });
+  await page.getByRole('button', { name: 'Exportar MP4' }).click();
+  await fire(page, 'tauri://close-requested');
+  await expect(page.getByText('MP4 exportado.')).toBeVisible({ timeout: 20_000 });
+  expect(questions).toEqual([expect.stringContaining('Exportando MP4')]);
+  await expect(page).toHaveTitle('open');
 });

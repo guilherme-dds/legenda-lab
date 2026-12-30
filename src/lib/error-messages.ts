@@ -2,7 +2,7 @@ import { AppError, type AppErrorCode } from '@/core/errors';
 
 const MESSAGES: Record<AppErrorCode, string> = {
   'unsupported-browser':
-    'Este navegador não tem os recursos necessários. Use o Chrome ou o Edge atualizado.',
+    'Faltam recursos para isso aqui. Use o Chrome ou o Edge atualizado, ou atualize o Windows.',
   'unsupported-format':
     'Não foi possível ler este formato. Tente um MP4 com vídeo H.264 e áudio AAC.',
   'file-too-large': 'O arquivo passa do limite de 2 GB. Exporte uma versão menor e tente de novo.',
@@ -11,7 +11,7 @@ const MESSAGES: Record<AppErrorCode, string> = {
   'no-speech': 'Nenhuma fala foi detectada neste vídeo.',
   'model-download':
     'Falha ao baixar o modelo de transcrição. Verifique sua conexão e tente de novo.',
-  'out-of-memory': 'Faltou memória. Feche outras abas ou use um vídeo menor.',
+  'out-of-memory': 'Faltou memória. Feche outros programas ou use um vídeo menor.',
   'invalid-timestamps': 'O modelo devolveu tempos inválidos. Tente transcrever de novo.',
   'invalid-project': 'Este arquivo não é um projeto do Legenda Lab ou está danificado.',
   'newer-project':

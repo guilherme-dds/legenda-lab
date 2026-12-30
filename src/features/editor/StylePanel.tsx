@@ -1,3 +1,4 @@
+import { isTauri } from '@tauri-apps/api/core';
 import { lazy, Suspense, useState } from 'react';
 import {
   Select,
@@ -114,8 +115,9 @@ function TextSection() {
       </div>
       {missing && (
         <p role="status" className="text-xs text-pretty text-destructive">
-          O navegador não encontrou a fonte {style.font}, então outra será usada. Alguns, como o
-          Brave, escondem as fontes instaladas. Carregue o arquivo dela para usá-la.
+          A fonte {style.font} não foi encontrada, então outra será usada.{' '}
+          {!isTauri() && 'Alguns navegadores, como o Brave, escondem as fontes instaladas. '}
+          Carregue o arquivo dela para usá-la.
         </p>
       )}
       <FileButton accept={FONT_ACCEPT} variant="secondary" size="sm" className="self-start">

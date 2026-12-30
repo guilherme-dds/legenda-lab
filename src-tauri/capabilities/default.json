@@ -19,6 +19,8 @@
     "allow-create-project",
     "allow-save-project",
     "allow-rename-project",
-    "allow-delete-project"
+    "allow-delete-project",
+    "allow-take-opened-project",
+    "core:window:allow-destroy"
   ]
 }
