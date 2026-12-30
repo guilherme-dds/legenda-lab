@@ -64,10 +64,17 @@ Cada projeto do app é um arquivo `.legenda` em `Documentos\Legenda Lab`. Os pro
 - **Levar entre web e app:** "Exportar projeto" e "Abrir projeto". O arquivo exportado não leva o caminho do vídeo.
 - **Segurança:** o app só reabre um vídeo que o usuário já escolheu. Um caminho desconhecido é recusado sem consulta ao disco, porque consultar um caminho de rede já contataria outro computador.
 
+## Etapa 8: janela do Windows
+
+- **Dois cliques num `.legenda`:** o instalador associa a extensão ao app, que abre o projeto recebido.
+- **Uma janela só:** abrir o app de novo mostra a janela que já existe, mesmo minimizada.
+- **Tamanho e posição:** voltam iguais ao reabrir. A janela começa escondida, para não aparecer num lugar e pular para outro.
+- **Fechar:** salva a última mudança antes. Só pergunta se houver uma tarefa em andamento ou se não conseguir salvar.
+
 ## O que falta para o app completo
 
-1. **Textos da interface** que falam em "navegador".
-2. **Testes do app de verdade.** O Playwright testa o editor com o lado Rust simulado. A inspeção de rede dele derruba a janela ao enviar arquivos grandes; com uma conexão sem inspeção isso não acontece.
+1. **Testes do app de verdade.** O Playwright testa o editor com o lado Rust simulado. A inspeção de rede dele derruba a janela ao enviar arquivos grandes; com uma conexão sem inspeção isso não acontece.
+2. **Instalador gerado pelo GitHub**, para quem quiser baixar.
 
 ## O que não foi testado
 
