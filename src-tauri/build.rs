@@ -1,4 +1,6 @@
 fn main() {
+    // Without this, a new icon would only show after a clean build.
+    println!("cargo:rerun-if-changed=icons");
     // Listing the commands makes each one need a permission in capabilities/.
     let commands = tauri_build::AppManifest::new().commands(&[
         "list_fonts",

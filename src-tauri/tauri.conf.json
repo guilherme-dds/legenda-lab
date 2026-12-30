@@ -45,6 +45,12 @@
     "fileAssociations": [
       { "ext": ["legenda"], "name": "LegendaLab.Projeto", "description": "Projeto do Legenda Lab" }
     ],
-    "windows": { "nsis": { "installMode": "currentUser", "languages": ["PortugueseBR"] } }
+    "windows": {
+      "nsis": {
+        "installerIcon": "icons/icon.ico",
+        "installMode": "currentUser",
+        "languages": ["PortugueseBR"]
+      }
+    }
   }
 }
