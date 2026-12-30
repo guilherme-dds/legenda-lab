@@ -39,8 +39,14 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           workspaces: src-tauri
+          cache-on-failure: true
       - run: npm ci
       - run: npm run app:build
+      # The runner is an administrator, and then WebView2 ignores the variable that the tests set.
+      - name: Let the tests connect to the window
+        run: >
+          reg add HKLM\Software\Policies\Microsoft\Edge\WebView2\AdditionalBrowserArguments
+          /v legenda-lab.exe /d --remote-debugging-port=9333
       - run: npm run app:e2e
       - run: cargo fmt --check
         working-directory: src-tauri

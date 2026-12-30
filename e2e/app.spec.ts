@@ -10,6 +10,7 @@ import { formatProject, parseProject } from '@/core/project-file';
 import { captionText, chooseFile, SRT, VIDEO } from './editor';
 
 const APP = fileURLToPath(new URL('../src-tauri/target/release/legenda-lab.exe', import.meta.url));
+// The same as in .github/workflows/app.yml.
 const PORT = 9333;
 
 type Computer = {
