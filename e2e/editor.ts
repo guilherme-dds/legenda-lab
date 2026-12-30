@@ -7,7 +7,7 @@ export const VIDEO = fixture('video.mp4');
 export const SRT = fixture('legendas.srt');
 
 /** Every hidden file input opens any kind of file, as dropping does. */
-const chooseFile = (page: Page, path: string) =>
+export const chooseFile = (page: Page, path: string) =>
   page.locator('input[type=file]').first().setInputFiles(path);
 
 export async function openVideoWithCaptions(page: Page): Promise<void> {

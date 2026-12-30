@@ -4,6 +4,8 @@ const PORT = 4183;
 
 export default defineConfig({
   testDir: 'e2e',
+  // That one runs in the desktop app (see playwright.app.config.ts).
+  testIgnore: 'app.spec.ts',
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 1 : 0,

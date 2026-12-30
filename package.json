@@ -1,8 +1,8 @@
 {
   "name": "legenda-lab",
   "private": true,
-  "version": "1.0.0",
-  "description": "Editor de legendas que roda 100% no navegador",
+  "version": "1.1.0",
+  "description": "Editor de legendas para o navegador e para Windows",
   "license": "MIT",
   "engines": {
     "node": ">=24"
@@ -17,7 +17,9 @@
     "test": "vitest run",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "e2e": "playwright test"
+    "e2e": "playwright test",
+    "app:build": "tauri build",
+    "app:e2e": "playwright test --config playwright.app.config.ts"
   },
   "dependencies": {
     "@fontsource-variable/archivo": "^5.3.1",

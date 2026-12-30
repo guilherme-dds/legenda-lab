@@ -1,0 +1,85 @@
+name: App
+
+# Builds the Windows app, tests it and keeps its installer. A version tag also drafts a release.
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+    paths: &paths
+      - src-tauri/**
+      - e2e/app.spec.ts
+      - playwright.app.config.ts
+      - package-lock.json
+      - .github/workflows/app.yml
+  pull_request:
+    paths: *paths
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: app-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - name: Check that the tag matches the version
+        if: github.ref_type == 'tag'
+        shell: bash
+        run: test "$GITHUB_REF_NAME" = "v$(node -p "require('./package.json').version")"
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: src-tauri
+          cache-on-failure: true
+      - run: npm ci
+      - run: npm run app:build
+      # The runner is an administrator, and then WebView2 ignores the variable that the tests set.
+      - name: Let the tests connect to the window
+        run: >
+          reg add HKLM\Software\Policies\Microsoft\Edge\WebView2\AdditionalBrowserArguments
+          /v legenda-lab.exe /d --remote-debugging-port=9333
+      - run: npm run app:e2e
+      - run: cargo fmt --check
+        working-directory: src-tauri
+      - run: cargo clippy --locked --all-targets -- -D warnings
+        working-directory: src-tauri
+      - run: cargo test --locked
+        working-directory: src-tauri
+      # The same name in every version, so a link to the latest one keeps working.
+      - run: mv src-tauri/target/release/bundle/nsis/*-setup.exe Legenda-Lab-Setup.exe
+        shell: bash
+      - uses: actions/upload-artifact@v7
+        with:
+          name: installer
+          path: Legenda-Lab-Setup.exe
+          if-no-files-found: error
+          retention-days: 14
+
+  # Apart, so only this job can write to the repository.
+  release:
+    if: github.event_name == 'push' && github.ref_type == 'tag'
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: installer
+      # A draft is only visible to the owner, who publishes it after trying the installer.
+      - run: >
+          gh release create "$GITHUB_REF_NAME" Legenda-Lab-Setup.exe --draft --verify-tag
+          --title "Legenda Lab ${GITHUB_REF_NAME#v}" --notes-file docs/notas-da-versao.md
+        env:
+          GH_TOKEN: ${{ github.token }}
