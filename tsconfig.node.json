@@ -12,5 +12,5 @@
     "skipLibCheck": true,
     "noEmit": true
   },
-  "include": ["vite.config.ts", "playwright.config.ts", "dev", "e2e"]
+  "include": ["vite.config.ts", "playwright.config.ts", "playwright.app.config.ts", "dev", "e2e"]
 }
