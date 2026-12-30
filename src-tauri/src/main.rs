@@ -3,13 +3,33 @@
 
 mod files;
 mod fonts;
+mod opened;
 mod projects;
 mod videos;
 
+use tauri::{Manager, RunEvent};
+use tauri_plugin_window_state::StateFlags;
+
 fn main() {
+    let remembered = StateFlags::SIZE | StateFlags::POSITION | StateFlags::MAXIMIZED;
     tauri::Builder::default()
+        // First, so a second start ends before it does anything.
+        .plugin(tauri_plugin_single_instance::init(opened::on_second_start))
+        .plugin(
+            tauri_plugin_window_state::Builder::new()
+                .with_state_flags(remembered)
+                .build(),
+        )
         .plugin(tauri_plugin_dialog::init())
         .manage(files::CurrentSave::default())
+        .manage(opened::Opened::from_start())
+        .setup(|app| {
+            // It starts hidden, so nobody sees it jump to where it was the last time.
+            if let Some(window) = app.get_webview_window("main") {
+                window.show()?;
+            }
+            Ok(())
+        })
         .invoke_handler(tauri::generate_handler![
             fonts::list_fonts,
             fonts::read_font,
@@ -26,7 +46,14 @@ fn main() {
             projects::save_project,
             projects::rename_project,
             projects::delete_project,
+            opened::take_opened_project,
         ])
-        .run(tauri::generate_context!())
-        .expect("failed to start the app");
+        .build(tauri::generate_context!())
+        .expect("failed to start the app")
+        .run(|app, event| {
+            if let RunEvent::Exit = event {
+                // Removes the unfinished file of a save that was interrupted.
+                let _ = files::cancel_save(app.state());
+            }
+        });
 }

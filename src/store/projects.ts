@@ -262,7 +262,8 @@ export async function importProject(file: File): Promise<void> {
     // The place of the video on another computer would be of no use here.
     const project = { ...header, name, videoPath: undefined };
     const id = (await findSameProject(name, text)) ?? (await createProject(project, work)).id;
-    await openProject(id);
+    // Opening again what is already open would only undo the last seconds.
+    if (getState().project?.id !== id) await openProject(id);
   } catch (error) {
     reportError(error);
   }

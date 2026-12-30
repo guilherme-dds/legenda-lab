@@ -7,6 +7,7 @@ import { Messages } from './Messages';
 import { ShortcutsDialog } from './ShortcutsDialog';
 import { SidePanel } from './SidePanel';
 import { Timeline } from './timeline/Timeline';
+import { useDesktopWindow } from './use-desktop-window';
 import { useShortcuts } from './use-shortcuts';
 import { VideoStage } from './VideoStage';
 
@@ -33,6 +34,7 @@ export function EditorPage() {
   }, []);
   useLeaveWarning();
   useEffect(startAutosave, []);
+  useDesktopWindow();
   useShortcuts(videoRef, seek, showShortcuts);
   useEffect(() => {
     useEditorStore.getState().restoreFonts().catch(console.error);

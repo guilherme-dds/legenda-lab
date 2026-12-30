@@ -68,7 +68,7 @@ export function VideoPreview({ video, videoRef }: Props) {
             onError={() =>
               setMessage({
                 kind: 'error',
-                text: 'O navegador não conseguiu reproduzir este vídeo.',
+                text: 'Não foi possível reproduzir este vídeo.',
               })
             }
           />

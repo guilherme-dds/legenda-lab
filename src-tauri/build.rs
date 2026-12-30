@@ -16,6 +16,7 @@ fn main() {
         "save_project",
         "rename_project",
         "delete_project",
+        "take_opened_project",
     ]);
     tauri_build::try_build(tauri_build::Attributes::new().app_manifest(commands))
         .expect("failed to prepare the app");

@@ -1,3 +1,4 @@
+import { isTauri } from '@tauri-apps/api/core';
 import { XIcon } from 'lucide-react';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -15,8 +16,9 @@ export function Messages() {
       {missingFeatures.length > 0 && (
         <Alert variant="destructive" className="rounded-none border-x-0 border-t-0">
           <AlertDescription>
-            Este navegador não oferece {missingFeatures.join(', ')}. Use o Chrome ou o Edge
-            atualizado, no computador.
+            {isTauri()
+              ? `O WebView2 deste computador não oferece ${missingFeatures.join(', ')}. Atualize o Windows.`
+              : `Este navegador não oferece ${missingFeatures.join(', ')}. Use o Chrome ou o Edge atualizado, no computador.`}
           </AlertDescription>
         </Alert>
       )}

@@ -12,8 +12,8 @@ import { FileButton } from './FileButton';
 import { SRT_ACCEPT } from './open-file';
 
 const MODEL_NOTE = hasWebGpu
-  ? 'Na primeira vez, baixa um modelo de cerca de 570 MB. Depois ele fica salvo no navegador.'
-  : 'Este navegador não oferece WebGPU, então a transcrição usa um modelo menor (cerca de 250 MB) e pode errar mais.';
+  ? 'Na primeira vez, baixa um modelo de cerca de 570 MB. Depois ele fica salvo neste computador.'
+  : 'WebGPU não está disponível aqui, então a transcrição usa um modelo menor (cerca de 250 MB) e pode errar mais.';
 
 export function TranscribeForm() {
   const hasAudio = useEditorStore((state) => state.video?.hasAudio ?? false);
