@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/guilherme-dds/legenda-lab/actions/workflows/ci.yml/badge.svg)](https://github.com/guilherme-dds/legenda-lab/actions/workflows/ci.yml)
 
-Editor de legendas para vídeos curtos que roda 100% no navegador. Ele transcreve a fala, deixa você corrigir o texto e exporta o vídeo com a legenda animada. **O vídeo nunca sai do computador**: não há servidor, conta nem API paga.
+Editor de legendas para vídeos curtos, no navegador ou como app para Windows, com o mesmo código. Ele transcreve a fala, deixa você corrigir o texto e exporta o vídeo com a legenda animada. **O vídeo nunca sai do computador**: não há servidor, conta nem API paga.
 
 ![Demonstração: o vídeo toca com legendas, uma delas é arrastada até o centro com a grade, uma palavra é ajustada na linha do tempo e o estilo muda para Glow](docs/imagens/demonstracao.gif)
 
@@ -13,7 +13,7 @@ Editor de legendas para vídeos curtos que roda 100% no navegador. Ele transcrev
 - Mostra uma linha do tempo com forma de onda e zoom, onde cada palavra é um bloco: arraste as pontas para mudar quando ela entra ou sai da tela.
 - Posiciona cada legenda arrastando-a sobre o vídeo, com uma grade que encaixa no centro e nos terços e zoom para os detalhes.
 - Move ou estica várias palavras juntas, sem mudar a distância entre elas (`Ctrl` + clique para selecionar).
-- Salva os projetos sozinho no navegador, com uma cópia do vídeo, e guarda seus próprios estilos.
+- Salva os projetos sozinho e guarda seus próprios estilos.
 - Desfaz e refaz qualquer edição. Tudo na edição pode ser feito pelo teclado (tecle `?` para ver os atalhos).
 - Importa e exporta SRT.
 - Muda o quadro para 9:16, 1:1 ou 16:9, cortando ou encaixando o vídeo.
@@ -22,7 +22,23 @@ Editor de legendas para vídeos curtos que roda 100% no navegador. Ele transcrev
 
 ![Aba de estilos, com formato do quadro, estilos prontos e ajustes de texto](docs/imagens/estilos.png)
 
-## Como rodar
+## App para Windows
+
+1. Baixe o `Legenda-Lab-Setup.exe` na [página da última versão](https://github.com/guilherme-dds/legenda-lab/releases/latest).
+2. Abra o arquivo. Ele instala só para o seu usuário, sem pedir senha de administrador.
+3. Se aparecer "O Windows protegeu o computador", clique em **Mais informações** e em **Executar assim mesmo**. O aviso aparece porque o instalador não tem assinatura digital, que é paga.
+
+O instalador é gerado pelo [GitHub Actions](.github/workflows/app.yml) a partir deste código. O app não se atualiza sozinho: para trocar de versão, instale a nova por cima.
+
+|                   | App para Windows                                                            | Navegador                        |
+| ----------------- | --------------------------------------------------------------------------- | -------------------------------- |
+| Vídeo             | Lido de onde está, sem cópia                                                | Copiado para dentro do navegador |
+| Projetos          | Arquivos `.legenda` em `Documentos\Legenda Lab`, que abrem com dois cliques | Guardados no navegador           |
+| Fontes instaladas | Aparecem sozinhas                                                           | Dependem do navegador            |
+
+Um projeto exportado em uma versão abre na outra.
+
+## Como rodar no navegador
 
 Você precisa do Node 24 e do Chrome ou Edge no computador.
 
@@ -31,9 +47,15 @@ npm install
 npm run dev
 ```
 
-Na primeira transcrição, o navegador baixa um modelo de cerca de 570 MB e o guarda para as próximas. Sem WebGPU, o app usa um modelo menor, de cerca de 250 MB.
+Na primeira transcrição, o navegador ou o app baixa um modelo de cerca de 570 MB e o guarda para as próximas. Sem WebGPU, o app usa um modelo menor, de cerca de 250 MB.
 
-Os projetos ficam só neste navegador: limpar os dados dele apaga tudo. Para guardar fora dele, exporte o SRT ou o MP4.
+No navegador, limpar os dados dele apaga os projetos. Para guardar uma cópia, exporte o projeto.
+
+Para gerar o app você também precisa do [Rust](https://rustup.rs) e das [ferramentas de C++ da Microsoft](https://v2.tauri.app/start/prerequisites/):
+
+```sh
+npm run app:build
+```
 
 ## Tecnologias
 
@@ -43,6 +65,7 @@ Os projetos ficam só neste navegador: limpar os dados dele apaga tudo. Para gua
 | Transcrição | Whisper com Transformers.js, em WebGPU ou WebAssembly              |
 | Vídeo       | Mediabunny (WebCodecs), Canvas 2D, OffscreenCanvas e wavesurfer.js |
 | Dados       | Dexie (IndexedDB) e Web Locks                                      |
+| App         | Tauri 2 e Rust                                                     |
 | Qualidade   | Vitest, Playwright, axe, ESLint, Prettier e GitHub Actions         |
 
 ## Como funciona
@@ -68,8 +91,9 @@ flowchart LR
 | `src/export`        | Geração do MP4                                                   |
 | `src/workers`       | Execução de tarefas em Web Workers, com progresso e cancelamento |
 | `src/store`         | Estado do editor                                                 |
-| `src/storage`       | Dados guardados no navegador                                     |
+| `src/storage`       | Projetos guardados no navegador ou em arquivos                   |
 | `src/features`      | Telas e componentes do editor                                    |
+| `src-tauri`         | App para Windows: janela, arquivos e fontes                      |
 | `dev`               | Recursos que só existem no servidor de desenvolvimento           |
 | `e2e`               | Testes de ponta a ponta com Playwright                           |
 
@@ -93,7 +117,7 @@ flowchart LR
 
 As fontes vêm do computador e não fazem parte do repositório. O estilo Glow usa a fonte Designer; sem ela, o app avisa e usa outra.
 
-Alguns navegadores, como o Brave, escondem as fontes instaladas. Nesse caso:
+O app para Windows lê as fontes instaladas. Já alguns navegadores, como o Brave, escondem essas fontes. Nesse caso:
 
 - com `npm run dev` no Windows, as fontes instaladas pelo usuário são carregadas sozinhas;
 - em qualquer ambiente, dá para carregar o arquivo da fonte na aba Estilo.
@@ -111,7 +135,12 @@ npm run e2e
 
 O último comando testa a versão de produção no Google Chrome: salvar e reabrir projetos, editar pelo mouse e pelo teclado, verificar a acessibilidade e exportar um MP4 de verdade. A transcrição fica de fora, porque baixaria 570 MB a cada execução.
 
-O GitHub Actions roda as mesmas verificações a cada envio.
+O GitHub Actions roda as mesmas verificações a cada pull request. Quando a parte em Rust muda, ele também compila o app no Windows e [testa o programa de verdade](e2e/app.spec.ts): abre a janela, edita um vídeo, fecha e abre projetos como num clique duplo. Para fazer o mesmo no computador, com o Legenda Lab fechado:
+
+```sh
+npm run app:build
+npm run app:e2e
+```
 
 ## Versões
 
@@ -119,6 +148,7 @@ O GitHub Actions roda as mesmas verificações a cada envio.
 - **v0.2:** prévia, estilos e exportação em MP4
 - **v0.3:** linha do tempo com forma de onda, desfazer e atalhos
 - **v1.0:** projetos salvos, acessibilidade e testes de ponta a ponta
+- **v1.1:** app para Windows e projetos em arquivos
 
 ## Licença
 

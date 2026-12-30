@@ -71,10 +71,11 @@ Cada projeto do app é um arquivo `.legenda` em `Documentos\Legenda Lab`. Os pro
 - **Tamanho e posição:** voltam iguais ao reabrir. A janela começa escondida, para não aparecer num lugar e pular para outro.
 - **Fechar:** salva a última mudança antes. Só pergunta se houver uma tarefa em andamento ou se não conseguir salvar.
 
-## O que falta para o app completo
+## Etapa 9: instalador para baixar
 
-1. **Testes do app de verdade.** O Playwright testa o editor com o lado Rust simulado. A inspeção de rede dele derruba a janela ao enviar arquivos grandes; com uma conexão sem inspeção isso não acontece.
-2. **Instalador gerado pelo GitHub**, para quem quiser baixar.
+- **Testes do app de verdade:** o Playwright se conecta à janela do programa compilado. Eles não passam pelas janelas de abrir e salvar do Windows; essa parte é coberta com o lado Rust simulado.
+- **Instalador:** o GitHub compila e testa o app no Windows. Uma tag de versão cria um rascunho de release, publicado à mão depois de experimentar o instalador.
+- **Fora desta versão:** atualização automática, assinatura paga, Mac e Linux.
 
 ## O que não foi testado
 
