@@ -75,11 +75,11 @@ Cada projeto do app é um arquivo `.legenda` em `Documentos\Legenda Lab`. Os pro
 
 - **Testes do app de verdade:** o Playwright se conecta à janela do programa compilado. Eles não passam pelas janelas de abrir e salvar do Windows; essa parte é coberta com o lado Rust simulado.
 - **Instalador:** o GitHub compila e testa o app no Windows. Uma tag de versão cria um rascunho de release, publicado à mão depois de experimentar o instalador.
+- **Aviso do Windows:** o instalador baixado do GitHub mostra "O Windows protegeu o computador", com fornecedor desconhecido. Em "Mais informações", "Executar assim mesmo" instala normalmente.
 - **Fora desta versão:** atualização automática, assinatura paga, Mac e Linux.
 
 ## O que não foi testado
 
 - Vídeos acima de 506 MB e falta de memória
 - Computador sem placa de vídeo dedicada ou sem WebGPU
-- Instalador baixado da internet, com o aviso do SmartScreen
 - Uso manual com um vídeo real
